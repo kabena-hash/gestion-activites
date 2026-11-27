@@ -1,0 +1,30 @@
+CALCULATRICE PRO 1.0.0 - Android
+Conception et maintenance : P. Bendé André, netweb@gmail.com
+
+CONTENU
+- Calculatrice standard et scientifique, historique, mémoire
+- Convertisseur de devises (25 monnaies, parité fixe 1 EUR = 655,957 F CFA, taux du jour par Internet)
+- Convertisseur d'unités (12 catégories)
+- Outils : TVA, pourcentages, remise, crédit, dates, partage
+
+INSTALLATION
+1. Envoyer CalculatricePro-1.0.0.apk sur le téléphone (WhatsApp ou câble).
+2. Ouvrir le fichier, autoriser « Installer des applications inconnues » pour cette seule source.
+3. Toucher Installer.
+
+FICHE TECHNIQUE
+- Identifiant : ci.yamoussoukro.calculatricepro
+- Android 7.0 (API 24) minimum, cible API 35
+- Permissions : Internet (taux de change), Vibration (retour des touches)
+- Aucune sauvegarde cloud des données (allowBackup=false)
+
+CONSTRUCTION
+export ANDROID_HOME=<chemin du SDK Android>
+./gradlew assembleRelease
+APK produit : app/build/outputs/apk/release/app-release.apk
+L'interface se trouve dans app/src/main/assets/index.html.
+
+CLÉ DE SIGNATURE
+Dossier signature/ : calculatrice-pro.jks et signature.properties (mots de passe).
+Conserver cette clé : toute mise à jour de l'application exige la même clé.
+Garder ce zip en lieu sûr, hors de tout dépôt public.

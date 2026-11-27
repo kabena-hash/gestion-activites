@@ -362,7 +362,8 @@ const store={
   get(k,d){try{const v=localStorage.getItem("cp_"+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem("cp_"+k,JSON.stringify(v))}catch(e){}}
 };
-function buzz(){try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}}
+const APP=window.AndroidApp||null;
+function buzz(){try{if(APP)APP.vibrate();else if(navigator.vibrate)navigator.vibrate(8)}catch(e){}}
 let toastT;
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1800)}
 
@@ -393,7 +394,8 @@ const themes=["auto","light","dark"];
 let theme=store.get("theme","auto");
 function applyTheme(){if(theme==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",theme);
   const dark=theme==="dark"||(theme==="auto"&&matchMedia("(prefers-color-scheme:dark)").matches);
-  $('meta[name="theme-color"]').setAttribute("content",dark?"#0b1118":"#f3f4f7")}
+  $('meta[name="theme-color"]').setAttribute("content",dark?"#0b1118":"#f3f4f7");try{if(APP)APP.setDark(dark)}catch(e){}}
+try{matchMedia("(prefers-color-scheme:dark)").addEventListener("change",applyTheme)}catch(e){}
 applyTheme();
 $("#btnTheme").onclick=()=>{theme=themes[(themes.indexOf(theme)+1)%3];store.set("theme",theme);applyTheme();
   toast(theme==="auto"?"Thème : automatique":theme==="light"?"Thème : clair":"Thème : sombre")};
@@ -541,7 +543,7 @@ function renderHist(){const L=$("#histList");L.innerHTML="";
     d.append(e,r);d.onclick=()=>{ex=toExpr(h.v);justEq=false;render();closeSheets()};L.append(d)})}
 $("#histClear").onclick=()=>{hist=[];store.set("hist",hist);renderHist()};
 $("#expr").onclick=()=>{const t=$("#res").textContent.replace(/^= /,"");if(t)copy(t.replace(/ /g,""))};
-function copy(t){try{navigator.clipboard.writeText(t).then(()=>toast("Copié : "+t),()=>toast("Copie impossible"))}catch(e){toast("Copie impossible")}}
+function copy(t){if(APP){try{APP.copy(t);toast("Copié : "+t)}catch(e){toast("Copie impossible")}return}try{navigator.clipboard.writeText(t).then(()=>toast("Copié : "+t),()=>toast("Copie impossible"))}catch(e){toast("Copie impossible")}}
 document.addEventListener("keydown",e=>{if(!$("#calc").classList.contains("active")||e.target.tagName==="INPUT")return;
   const k=e.key,map={"*":"×","/":"÷","-":"−","+":"+",".":",",",":",","%":"%","^":"^","(":"(",")":")","!":"!"};
   if(/^[0-9]$/.test(k))press(k);else if(map[k]){if(k==="("||k===")"){ex+=k;render()}else press(map[k])}

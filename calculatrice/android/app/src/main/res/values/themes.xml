@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Calc" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fond</item>
+        <item name="android:statusBarColor">@color/fond</item>
+        <item name="android:navigationBarColor">@color/fond</item>
+    </style>
+    <color name="fond">#F3F4F7</color>
+</resources>
