@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calculatrice Pro">
+<title>Calculatrice Pro</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c9962b'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3E%3D%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f3f4f7; --surface:#ffffff; --surface2:#e9ecf2; --line:#d9dde5;
+  --text:#121821; --muted:#5d6675; --accent:#b7861f; --accent-ink:#ffffff;
+  --op:#1f3b5c; --op-ink:#ffffff; --fn:#dfe4ec; --fn-ink:#1f3b5c;
+  --danger:#c0392b; --ok:#1e8449; --shadow:0 1px 2px rgba(16,24,40,.06),0 2px 8px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1118; --surface:#141c26; --surface2:#1c2633; --line:#263243;
+    --text:#eef2f7; --muted:#93a0b3; --accent:#d6a63a; --accent-ink:#1a1206;
+    --op:#2b5a8a; --op-ink:#ffffff; --fn:#223041; --fn-ink:#cfe0f5;
+    --danger:#e2604f; --ok:#3fbf7a; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1118; --surface:#141c26; --surface2:#1c2633; --line:#263243;
+  --text:#eef2f7; --muted:#93a0b3; --accent:#d6a63a; --accent-ink:#1a1206;
+  --op:#2b5a8a; --op-ink:#ffffff; --fn:#223041; --fn-ink:#cfe0f5;
+  --danger:#e2604f; --ok:#3fbf7a; --shadow:none;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  display:flex;flex-direction:column;overflow:hidden;font-size:16px}
+header{display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 16px 8px}
+header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px}
+header h1 span{color:var(--accent)}
+.iconbtn{background:none;border:0;color:var(--muted);width:40px;height:40px;border-radius:12px;display:grid;place-items:center;cursor:pointer}
+.iconbtn:active{background:var(--surface2)}
+.iconbtn svg{width:22px;height:22px}
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;display:none;flex-direction:column;overflow:auto;padding:0 16px 12px}
+.view.active{display:flex}
+.view>*{flex-shrink:0}
+.view>.screen{flex-shrink:1}
+nav{display:flex;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--muted);padding:8px 0 9px;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+nav button svg{width:23px;height:23px}
+nav button.active{color:var(--accent)}
+
+/* Calculatrice */
+#calc{padding-bottom:10px}
+.screen{flex:1;min-height:120px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding:8px 4px 12px;gap:4px;overflow:hidden}
+.expr{font-size:30px;font-weight:300;word-break:break-all;text-align:right;line-height:1.2;max-height:3.6em;overflow:hidden;width:100%}
+.result{font-size:22px;color:var(--muted);min-height:28px;text-align:right;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.result.final{color:var(--text);font-size:44px;font-weight:600}
+.result.err{color:var(--danger);font-size:18px}
+.calc-bar{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.chip{background:var(--surface2);color:var(--muted);border:0;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.chip.on{background:var(--accent);color:var(--accent-ink)}
+.chip.mem{min-width:0}
+.spacer{flex:1}
+.sci{display:none;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:7px}
+.sci.show{display:grid}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.k{border:0;border-radius:16px;font-size:25px;font-weight:500;background:var(--surface);color:var(--text);box-shadow:var(--shadow);
+  height:clamp(54px,9.2vh,74px);cursor:pointer;user-select:none;font-family:inherit;transition:transform .05s}
+.k:active{transform:scale(.95);filter:brightness(.92)}
+.k.fn{background:var(--fn);color:var(--fn-ink);font-size:21px}
+.k.op{background:var(--op);color:var(--op-ink);font-size:28px}
+.k.eq{background:var(--accent);color:var(--accent-ink);font-size:30px}
+.k.s{height:42px;font-size:15px;border-radius:12px;background:var(--surface2);color:var(--text);box-shadow:none}
+.mem-ind{font-size:12px;color:var(--accent);font-weight:700;margin-right:auto}
+
+/* Cartes, formulaires */
+.title{font-size:22px;font-weight:700;margin:6px 0 2px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+label.lb{display:block;font-size:12px;color:var(--muted);font-weight:600;margin:0 0 5px;text-transform:uppercase;letter-spacing:.4px}
+input,select{width:100%;font:inherit;color:var(--text);background:var(--surface2);border:1px solid transparent;border-radius:12px;padding:12px;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+input.big{font-size:28px;font-weight:600;padding:10px 12px}
+.row{display:flex;gap:10px;align-items:flex-end}
+.row>*{flex:1;min-width:0}
+.swap{flex:0 0 46px;height:46px;border-radius:50%;border:0;background:var(--op);color:var(--op-ink);display:grid;place-items:center;cursor:pointer;margin-bottom:1px}
+.swap svg{width:22px;height:22px}
+.out{font-size:32px;font-weight:700;color:var(--accent);word-break:break-all;margin:12px 0 2px}
+.small{font-size:13px;color:var(--muted)}
+.btn{border:0;border-radius:12px;padding:11px 14px;font:inherit;font-weight:600;background:var(--surface2);color:var(--text);cursor:pointer}
+.btn.pri{background:var(--accent);color:var(--accent-ink)}
+.btn:active{filter:brightness(.92)}
+.status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-top:10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 8px}
+.dot.ok{background:var(--ok)} .dot.old{background:var(--accent)}
+.list{display:flex;flex-direction:column}
+.li{display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line);gap:10px}
+.li:last-child{border-bottom:0}
+.li b{font-weight:600}
+.li .v{font-weight:600;text-align:right;word-break:break-all}
+.flag{display:inline-block;min-width:44px;font-size:12px;font-weight:700;color:var(--fn-ink);background:var(--fn);border-radius:8px;padding:3px 6px;text-align:center;margin-right:8px}
+.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg .chip{flex:0 0 auto;padding:8px 14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv{display:flex;justify-content:space-between;padding:7px 0;font-size:15px}
+.kv span:last-child{font-weight:700}
+.kv.total span:last-child{color:var(--accent);font-size:19px}
+.note{font-size:12px;color:var(--muted);line-height:1.45}
+
+/* Feuilles */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:82vh;background:var(--surface);border-radius:22px 22px 0 0;z-index:21;
+  transform:translateY(105%);transition:transform .22s ease;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.sheet.open{transform:none}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 6px}
+.sheet-h h2{font-size:18px;margin:0}
+.sheet-c{overflow:auto;padding:0 16px 16px}
+.hist-item{padding:11px 0;border-bottom:1px solid var(--line);text-align:right;cursor:pointer}
+.hist-item .e{color:var(--muted);font-size:14px}
+.hist-item .r{font-size:21px;font-weight:600}
+.empty{color:var(--muted);text-align:center;padding:30px 0}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;z-index:30;pointer-events:none;max-width:90%;text-align:center}
+.toast.show{opacity:1}
+@media (min-width:600px){ body{max-width:480px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Calculatrice <span>Pro</span></h1>
+  <div style="display:flex;gap:2px">
+    <button class="iconbtn" id="btnTheme" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <button class="iconbtn" id="btnAbout" aria-label="À propos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+  </div>
+</header>
+
+<main>
+<!-- CALCULATRICE -->
+<section class="view active" id="calc">
+  <div class="screen">
+    <div class="expr" id="expr">0</div>
+    <div class="result" id="res"></div>
+  </div>
+  <div class="calc-bar">
+    <span class="mem-ind" id="memInd"></span>
+    <button class="chip" id="btnHist">Historique</button>
+    <button class="chip" id="btnAng">DEG</button>
+    <button class="chip" id="btnSci">Scientifique</button>
+  </div>
+  <div class="sci" id="sci">
+    <button class="k s" data-f="sin(">sin</button>
+    <button class="k s" data-f="cos(">cos</button>
+    <button class="k s" data-f="tan(">tan</button>
+    <button class="k s" data-f="ln(">ln</button>
+    <button class="k s" data-f="log(">log</button>
+    <button class="k s" data-f="√(">√</button>
+    <button class="k s" data-f="^2">x²</button>
+    <button class="k s" data-f="^">xʸ</button>
+    <button class="k s" data-f="!">n!</button>
+    <button class="k s" data-f="1/(">1/x</button>
+    <button class="k s" data-f="π">π</button>
+    <button class="k s" data-f="e">e</button>
+    <button class="k s" data-m="MC">MC</button>
+    <button class="k s" data-m="M+">M+</button>
+    <button class="k s" data-m="MR">MR</button>
+  </div>
+  <div class="keys">
+    <button class="k fn" data-a="AC" id="kAC">AC</button>
+    <button class="k fn" data-f="()" >( )</button>
+    <button class="k fn" data-f="%">%</button>
+    <button class="k op" data-f="÷">÷</button>
+    <button class="k" data-f="7">7</button><button class="k" data-f="8">8</button><button class="k" data-f="9">9</button>
+    <button class="k op" data-f="×">×</button>
+    <button class="k" data-f="4">4</button><button class="k" data-f="5">5</button><button class="k" data-f="6">6</button>
+    <button class="k op" data-f="−">−</button>
+    <button class="k" data-f="1">1</button><button class="k" data-f="2">2</button><button class="k" data-f="3">3</button>
+    <button class="k op" data-f="+">+</button>
+    <button class="k" data-f=",">,</button><button class="k" data-f="0">0</button>
+    <button class="k fn" data-a="DEL" aria-label="Effacer"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M17 9l-5 6M12 9l5 6"/></svg></button>
+    <button class="k eq" data-a="EQ">=</button>
+  </div>
+</section>
+
+<!-- DEVISES -->
+<section class="view" id="cur">
+  <div class="title">Convertisseur de devises</div>
+  <p class="sub">Parité fixe : 1 EUR = 655,957 F CFA</p>
+  <div class="card">
+    <label class="lb" for="curAmt">Montant</label>
+    <input class="big" id="curAmt" inputmode="decimal" value="10 000" autocomplete="off">
+    <div class="row" style="margin-top:12px">
+      <div><label class="lb" for="curFrom">De</label><select id="curFrom"></select></div>
+      <button class="swap" id="curSwap" aria-label="Inverser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>
+      <div><label class="lb" for="curTo">Vers</label><select id="curTo"></select></div>
+    </div>
+    <div class="out" id="curOut">0</div>
+    <div class="small" id="curRate"></div>
+    <div class="status"><span class="dot" id="rateDot"></span><span id="rateInfo"></span></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn pri" id="btnRates">Actualiser</button>
+      <button class="btn" id="btnCopyCur">Copier</button>
+    </div>
+  </div>
+  <div class="card">
+    <label class="lb">Le même montant dans les autres devises</label>
+    <div class="list" id="curList"></div>
+  </div>
+</section>
+
+<!-- UNITÉS -->
+<section class="view" id="unit">
+  <div class="title">Convertisseur d'unités</div>
+  <p class="sub">Système métrique et unités usuelles</p>
+  <div class="seg" id="unitCats"></div>
+  <div class="card">
+    <label class="lb" for="uAmt">Valeur</label>
+    <input class="big" id="uAmt" inputmode="decimal" value="1" autocomplete="off">
+    <div class="row" style="margin-top:12px">
+      <div><label class="lb" for="uFrom">De</label><select id="uFrom"></select></div>
+      <button class="swap" id="uSwap" aria-label="Inverser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>
+      <div><label class="lb" for="uTo">Vers</label><select id="uTo"></select></div>
+    </div>
+    <div class="out" id="uOut">0</div>
+  </div>
+  <div class="card">
+    <label class="lb">Toutes les unités</label>
+    <div class="list" id="uList"></div>
+  </div>
+</section>
+
+<!-- OUTILS -->
+<section class="view" id="tools">
+  <div class="title">Outils</div>
+  <p class="sub">Calculs pratiques du quotidien</p>
+  <div class="seg" id="toolTabs">
+    <button class="chip on" data-t="tva">TVA</button>
+    <button class="chip" data-t="pct">Pourcentages</button>
+    <button class="chip" data-t="remise">Remise</button>
+    <button class="chip" data-t="credit">Crédit</button>
+    <button class="chip" data-t="dates">Dates</button>
+    <button class="chip" data-t="partage">Partage</button>
+  </div>
+
+  <div class="tool" id="t-tva">
+    <div class="card">
+      <div class="grid2">
+        <div><label class="lb" for="tvaAmt">Montant</label><input id="tvaAmt" inputmode="decimal" value="100 000"></div>
+        <div><label class="lb" for="tvaRate">Taux (%)</label><input id="tvaRate" inputmode="decimal" value="18"></div>
+      </div>
+      <div class="seg" style="margin:12px 0 4px">
+        <button class="chip on" data-mode="ht">Le montant est HT</button>
+        <button class="chip" data-mode="ttc">Le montant est TTC</button>
+      </div>
+      <div class="kv"><span>Hors taxes (HT)</span><span id="tvaHT"></span></div>
+      <div class="kv"><span>TVA</span><span id="tvaVal"></span></div>
+      <div class="kv total"><span>Toutes taxes (TTC)</span><span id="tvaTTC"></span></div>
+      <p class="note">Taux normal en Côte d'Ivoire : 18 %. Taux réduit : 9 %.</p>
+    </div>
+  </div>
+
+  <div class="tool" id="t-pct" hidden>
+    <div class="card">
+      <label class="lb">Combien font X % de Y ?</label>
+      <div class="grid2"><input id="p1a" inputmode="decimal" placeholder="X %" value="15"><input id="p1b" inputmode="decimal" placeholder="Y" value="200 000"></div>
+      <div class="kv total"><span>Résultat</span><span id="p1r"></span></div>
+    </div>
+    <div class="card">
+      <label class="lb">X représente combien de % de Y ?</label>
+      <div class="grid2"><input id="p2a" inputmode="decimal" placeholder="X" value="45"><input id="p2b" inputmode="decimal" placeholder="Y" value="60"></div>
+      <div class="kv total"><span>Résultat</span><span id="p2r"></span></div>
+    </div>
+    <div class="card">
+      <label class="lb">Évolution de X à Y</label>
+      <div class="grid2"><input id="p3a" inputmode="decimal" placeholder="Ancien" value="80 000"><input id="p3b" inputmode="decimal" placeholder="Nouveau" value="100 000"></div>
+      <div class="kv total"><span>Variation</span><span id="p3r"></span></div>
+    </div>
+  </div>
+
+  <div class="tool" id="t-remise" hidden>
+    <div class="card">
+      <div class="grid2">
+        <div><label class="lb" for="rPrix">Prix initial</label><input id="rPrix" inputmode="decimal" value="25 000"></div>
+        <div><label class="lb" for="rPct">Remise (%)</label><input id="rPct" inputmode="decimal" value="20"></div>
+      </div>
+      <div class="kv"><span>Économie</span><span id="rEco"></span></div>
+      <div class="kv total"><span>Prix à payer</span><span id="rNet"></span></div>
+    </div>
+  </div>
+
+  <div class="tool" id="t-credit" hidden>
+    <div class="card">
+      <label class="lb" for="cCap">Montant emprunté</label><input id="cCap" inputmode="decimal" value="5 000 000">
+      <div class="grid2" style="margin-top:10px">
+        <div><label class="lb" for="cTaux">Taux annuel (%)</label><input id="cTaux" inputmode="decimal" value="9"></div>
+        <div><label class="lb" for="cMois">Durée (mois)</label><input id="cMois" inputmode="numeric" value="36"></div>
+      </div>
+      <div class="kv total" style="margin-top:8px"><span>Mensualité</span><span id="cMens"></span></div>
+      <div class="kv"><span>Coût total des intérêts</span><span id="cInt"></span></div>
+      <div class="kv"><span>Total remboursé</span><span id="cTot"></span></div>
+      <p class="note">Calcul à mensualités constantes, hors assurance et frais de dossier.</p>
+    </div>
+  </div>
+
+  <div class="tool" id="t-dates" hidden>
+    <div class="card">
+      <label class="lb">Écart entre deux dates</label>
+      <div class="grid2"><input type="date" id="d1"><input type="date" id="d2"></div>
+      <div class="kv total"><span>Écart</span><span id="dDiff"></span></div>
+      <div class="kv"><span>Détail</span><span id="dDet"></span></div>
+    </div>
+    <div class="card">
+      <label class="lb">Ajouter ou retirer des jours</label>
+      <div class="grid2"><input type="date" id="d3"><input id="dN" inputmode="numeric" value="40" placeholder="Jours (ex. -7)"></div>
+      <div class="kv total"><span>Date obtenue</span><span id="dRes"></span></div>
+    </div>
+  </div>
+
+  <div class="tool" id="t-partage" hidden>
+    <div class="card">
+      <div class="grid2">
+        <div><label class="lb" for="sTot">Montant total</label><input id="sTot" inputmode="decimal" value="150 000"></div>
+        <div><label class="lb" for="sNb">Personnes</label><input id="sNb" inputmode="numeric" value="6"></div>
+      </div>
+      <label class="lb" for="sExtra" style="margin-top:10px">Pourboire ou frais (%)</label><input id="sExtra" inputmode="decimal" value="0">
+      <div class="kv" style="margin-top:8px"><span>Total avec frais</span><span id="sAll"></span></div>
+      <div class="kv total"><span>Par personne</span><span id="sPer"></span></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="active" data-v="calc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8 6.5h8M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/></svg>Calcul</button>
+  <button data-v="cur"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.6-1-1.7-1.6-3-1.6-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.5 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.1-1.7M12 6v1.6M12 16.4V18"/></svg>Devises</button>
+  <button data-v="unit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16.5L16.5 3 21 7.5 7.5 21z"/><path d="M7 12.5l2 2M10 9.5l2 2M13 6.5l2 2"/></svg>Unités</button>
+  <button data-v="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.3L3 18l3 3 6.4-6.4a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.5-.5-.5-2.5z"/></svg>Outils</button>
+</nav>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="histSheet">
+  <div class="sheet-h"><h2>Historique</h2><button class="btn" id="histClear">Tout effacer</button></div>
+  <div class="sheet-c" id="histList"></div>
+</div>
+<div class="sheet" id="aboutSheet">
+  <div class="sheet-h"><h2>À propos</h2><button class="btn" data-close>Fermer</button></div>
+  <div class="sheet-c">
+    <p><b>Calculatrice Pro</b>, version 1.0.0</p>
+    <p class="note">Calculatrice standard et scientifique, convertisseur de devises, convertisseur d'unités, TVA, pourcentages, remise, crédit, dates et partage de frais.</p>
+    <p class="note"><b>Taux de change.</b> Le bouton « Actualiser » télécharge les taux du jour quand le téléphone est connecté. Les derniers taux restent enregistrés pour l'usage hors ligne. Le F CFA (XOF et XAF) suit la parité fixe avec l'euro.</p>
+    <p class="note"><b>Astuces.</b> Touchez un résultat de l'historique pour le reprendre. Dans la calculatrice, « 50 000 + 10 % » donne 55 000. Un appui long sur AC efface aussi la mémoire.</p>
+    <p class="note" style="margin-top:16px">Conception et maintenance : P. Bendé André<br>netweb@gmail.com</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const store={
+  get(k,d){try{const v=localStorage.getItem("cp_"+k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("cp_"+k,JSON.stringify(v))}catch(e){}}
+};
+function buzz(){try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}}
+let toastT;
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1800)}
+
+/* ---------- Formatage français ---------- */
+function groupInt(s){return s.replace(/\B(?=(\d{3})+(?!\d))/g," ")}
+function fmt(x,maxDec){
+  if(x===null||x===undefined||isNaN(x))return "";
+  if(!isFinite(x))return x>0?"∞":"−∞";
+  if(maxDec===undefined)maxDec=10;
+  const ax=Math.abs(x);
+  if(ax!==0&&(ax>=1e15||ax<1e-9)){
+    let [m,e]=x.toExponential(8).split("e");
+    m=m.replace(/\.?0+$/,"").replace(".",",").replace("-","−");
+    return m+" × 10^"+e.replace("+","");
+  }
+  let s=(+x.toFixed(maxDec)).toString();
+  if(s.includes("e"))s=x.toFixed(maxDec);
+  let neg=s.startsWith("-");if(neg)s=s.slice(1);
+  let [i,d]=s.split(".");
+  if(d)d=d.replace(/0+$/,"");
+  return (neg?"−":"")+groupInt(i)+(d?","+d:"");
+}
+function money(x,code){const dec=(code==="XOF"||code==="XAF"||code==="JPY"||code==="GNF")?0:2;return fmt(x,dec)+(code?" "+code:"")}
+function num(s){if(typeof s!=="string")s=String(s);s=s.replace(/[\s\u00a0\u202f]/g,"").replace(/−/g,"-").replace(",",".");const v=parseFloat(s);return isNaN(v)?NaN:v}
+
+/* ---------- Thème ---------- */
+const themes=["auto","light","dark"];
+let theme=store.get("theme","auto");
+function applyTheme(){if(theme==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",theme);
+  const dark=theme==="dark"||(theme==="auto"&&matchMedia("(prefers-color-scheme:dark)").matches);
+  $('meta[name="theme-color"]').setAttribute("content",dark?"#0b1118":"#f3f4f7")}
+applyTheme();
+$("#btnTheme").onclick=()=>{theme=themes[(themes.indexOf(theme)+1)%3];store.set("theme",theme);applyTheme();
+  toast(theme==="auto"?"Thème : automatique":theme==="light"?"Thème : clair":"Thème : sombre")};
+
+/* ---------- Navigation ---------- */
+function showView(v){$$("nav button").forEach(b=>b.classList.toggle("active",b.dataset.v===v));$$(".view").forEach(s=>s.classList.toggle("active",s.id===v));store.set("view",v)}
+$$("nav button").forEach(b=>b.onclick=()=>showView(b.dataset.v));
+showView(store.get("view","calc"));
+
+/* ---------- Feuilles ---------- */
+function openSheet(id){$("#sheetBg").style.display="block";$(id).classList.add("open");history.pushState({sheet:id},"")}
+function closeSheets(fromPop){$$(".sheet").forEach(s=>s.classList.remove("open"));$("#sheetBg").style.display="none";if(!fromPop&&history.state&&history.state.sheet)history.back()}
+$("#sheetBg").onclick=()=>closeSheets();
+$$("[data-close]").forEach(b=>b.onclick=()=>closeSheets());
+addEventListener("popstate",()=>closeSheets(true));
+$("#btnAbout").onclick=()=>openSheet("#aboutSheet");
+
+/* ---------- Moteur de calcul (sans eval) ---------- */
+let angleDeg=store.get("deg",true);
+function fact(n){if(n<0||!Number.isInteger(n))throw new Error("n! exige un entier positif");if(n>170)return Infinity;let r=1;for(let i=2;i<=n;i++)r*=i;return r}
+const FN={sin:x=>Math.sin(angleDeg?x*Math.PI/180:x),cos:x=>Math.cos(angleDeg?x*Math.PI/180:x),tan:x=>{const r=angleDeg?x*Math.PI/180:x;if(angleDeg&&Math.abs((x%180)-90)<1e-12)throw new Error("Tangente indéfinie");return Math.tan(r)},
+  ln:x=>{if(x<=0)throw new Error("ln exige x > 0");return Math.log(x)},log:x=>{if(x<=0)throw new Error("log exige x > 0");return Math.log10(x)},
+  "√":x=>{if(x<0)throw new Error("Racine d'un nombre négatif");return Math.sqrt(x)}};
+function tokenize(s){
+  const t=[];let i=0;
+  while(i<s.length){const c=s[i];
+    if(/[0-9,.]/.test(c)){let j=i;while(j<s.length&&/[0-9,.]/.test(s[j]))j++;const raw=s.slice(i,j).replace(",",".");if((raw.match(/\./g)||[]).length>1)throw new Error("Nombre mal écrit");t.push({k:"n",v:parseFloat(raw)});i=j;continue}
+    if(/[a-z]/.test(c)){let j=i;while(j<s.length&&/[a-z]/.test(s[j]))j++;const w=s.slice(i,j);if(w==="e"){t.push({k:"n",v:Math.E})}else if(FN[w]){t.push({k:"f",v:w})}else throw new Error("Fonction inconnue");i=j;continue}
+    if(c==="π"){t.push({k:"n",v:Math.PI});i++;continue}
+    if(c==="√"){t.push({k:"f",v:"√"});i++;continue}
+    if("+−-×÷*/^()%!".includes(c)){t.push({k:"o",v:c==="-"?"−":c==="*"?"×":c==="/"?"÷":c});i++;continue}
+    if(c===" "){i++;continue}
+    throw new Error("Caractère invalide");
+  }
+  return t;
+}
+function evaluate(src){
+  const t=tokenize(src);let p=0;
+  const peek=()=>t[p], isO=v=>t[p]&&t[p].k==="o"&&t[p].v===v;
+  function expr(){let l=term();
+    while(isO("+")||isO("−")){const op=t[p++].v;let r=term();let rv=r.pct?l.v*r.v/100:r.v;l={v:op==="+"?l.v+rv:l.v-rv}}
+    return l}
+  function term(){let l=unary();
+    while(isO("×")||isO("÷")||(peek()&&(peek().k==="n"||peek().k==="f"||isO("(")))){
+      let op="×";if(isO("×")||isO("÷"))op=t[p++].v;
+      const r=unary();const rv=r.pct?r.v/100:r.v;const lv=l.pct?l.v/100:l.v;
+      if(op==="÷"&&rv===0)throw new Error("Division par zéro");
+      l={v:op==="×"?lv*rv:lv/rv}}
+    return l}
+  function unary(){if(isO("−")){p++;const r=unary();return{v:-r.v,pct:r.pct}}if(isO("+")){p++;return unary()}return power()}
+  function power(){let b=postfix();if(isO("^")){p++;const e=unary();const bv=b.pct?b.v/100:b.v;return{v:Math.pow(bv,e.pct?e.v/100:e.v)}}return b}
+  function postfix(){let a=primary();
+    while(isO("!")||isO("%")){const o=t[p++].v;if(o==="!")a={v:fact(a.pct?a.v/100:a.v)};else{if(a.pct)a={v:a.v/100};a={v:a.v,pct:true}}}
+    return a}
+  function primary(){const k=t[p];if(!k)throw new Error("Expression incomplète");
+    if(k.k==="n"){p++;return{v:k.v}}
+    if(k.k==="f"){p++;let a;if(isO("(")){p++;a=expr();if(isO(")"))p++}else a=unary();return{v:FN[k.v](a.pct?a.v/100:a.v)}}
+    if(isO("(")){p++;const a=expr();if(isO(")"))p++;return{v:a.pct?a.v/100:a.v}}
+    throw new Error("Expression incomplète")}
+  const r=expr();if(p<t.length)throw new Error("Expression mal formée");
+  let v=r.pct?r.v/100:r.v;
+  if(Math.abs(v)<1e-13)v=0;
+  v=parseFloat(v.toPrecision(14));
+  if(isNaN(v))throw new Error("Résultat indéfini");
+  return v;
+}
+window.__evaluate=evaluate;
+
+/* ---------- Calculatrice : interface ---------- */
+let ex="",justEq=false,mem=store.get("mem",0),hist=store.get("hist",[]);
+const OPS="+−×÷^";
+function prettyExpr(s){return s.replace(/\d+(?:,\d*)?/g,m=>{const [i,d]=m.split(",");return groupInt(i)+(d!==undefined?","+d:"")})}
+function render(){
+  $("#expr").textContent=ex?prettyExpr(ex):"0";
+  const len=ex.length;$("#expr").style.fontSize=len>28?"22px":len>18?"26px":"30px";
+  const r=$("#res");r.className="result";
+  if(justEq)return;
+  if(!ex){r.textContent="";return}
+  try{const v=evaluate(closeParens(ex));const plain=/^−?[\d,]+$/.test(ex);r.textContent=plain?"":"= "+fmt(v)}catch(e){r.textContent=""}
+  $("#kAC").textContent=ex?"C":"AC";
+  updMem();
+}
+function toExpr(v){if(!isFinite(v))return "";const a=Math.abs(v);
+  if(a!==0&&(a>=1e15||a<1e-9)){let [m,e]=v.toExponential(10).split("e");m=m.replace(/\.?0+$/,"").replace(".",",").replace("-","−");return m+"×10^"+e.replace("+","").replace("-","−")}
+  return String(v).replace(".",",").replace("-","−")}
+function closeParens(s){const o=(s.match(/\(/g)||[]).length,c=(s.match(/\)/g)||[]).length;return s+")".repeat(Math.max(0,o-c))}
+function lastNumber(s){const m=s.match(/[\d,]*$/);return m?m[0]:""}
+function press(f){
+  buzz();
+  if(justEq){justEq=false;
+    if(/^([0-9,(πe√]|sin|cos|tan|ln|log)/.test(f)){ex=""}
+  }
+  const last=ex.slice(-1);
+  if(f===","){const n=lastNumber(ex);if(n.includes(","))return;if(!n)ex+="0";ex+=",";return render()}
+  if(OPS.includes(f)&&f.length===1){
+    if(!ex){if(f==="−"){ex="−";return render()}ex="0"}
+    if(OPS.includes(last)){if(f==="−"&&(last==="×"||last==="÷"||last==="^")){ex+=f}else{ex=ex.replace(/[+−×÷^]+$/,"")+f}return render()}
+    if(last==="(" && f!=="−")return;
+    if(last===",")ex+="0";
+    ex+=f;return render()}
+  if(f==="()"){const o=(ex.match(/\(/g)||[]).length,c=(ex.match(/\)/g)||[]).length;
+    if(o>c&&/[\d)πe%!]$/.test(ex))ex+=")";else ex+="(";return render()}
+  if(f==="%"||f==="!"||f==="^2"){if(!ex||OPS.includes(last)||last==="(")return;ex+=f;return render()}
+  if(f==="0"&&/(^|[^\d,])0$/.test(ex))return;
+  if(/^[1-9]$/.test(f)&&/(^|[^\d,])0$/.test(ex)){ex=ex.slice(0,-1)}
+  ex+=f;render();
+}
+function del(){buzz();if(justEq){justEq=false;render();return}
+  const m=ex.match(/(sin\(|cos\(|tan\(|ln\(|log\(|√\(|1\/\()$/);ex=m?ex.slice(0,-m[0].length):ex.slice(0,-1);render()}
+function clearAll(){buzz();ex="";justEq=false;render()}
+function equals(){buzz();if(!ex)return;
+  const full=closeParens(ex);const r=$("#res");
+  try{const v=evaluate(full);
+    hist.unshift({e:prettyExpr(full),r:fmt(v),v});hist=hist.slice(0,100);store.set("hist",hist);
+    $("#expr").textContent=prettyExpr(full);r.className="result final";r.textContent=fmt(v);
+    ex=toExpr(v);
+    justEq=true;
+  }catch(e){r.className="result err";r.textContent=e.message||"Erreur"}
+}
+$$(".keys .k, .sci .k").forEach(b=>{
+  if(b.dataset.f)b.onclick=()=>press(b.dataset.f);
+  if(b.dataset.a==="DEL")b.onclick=del;
+  if(b.dataset.a==="EQ")b.onclick=equals;
+  if(b.dataset.m)b.onclick=()=>memory(b.dataset.m);
+});
+let lp;$("#kAC").addEventListener("pointerdown",()=>{lp=setTimeout(()=>{mem=0;store.set("mem",0);updMem();toast("Mémoire effacée");lp=null},650)});
+$("#kAC").addEventListener("pointerup",()=>{if(lp){clearTimeout(lp);clearAll()}});
+$("#kAC").addEventListener("pointerleave",()=>clearTimeout(lp));
+function currentValue(){if(!ex)return 0;try{return evaluate(closeParens(ex))}catch(e){return NaN}}
+function memory(m){buzz();
+  if(m==="MC"){mem=0;toast("Mémoire effacée")}
+  if(m==="M+"){const v=currentValue();if(!isNaN(v)){mem+=v;toast("Mémoire : "+fmt(mem))}}
+  if(m==="MR"){if(justEq){ex="";justEq=false}const s=toExpr(mem);if(ex&&/[\d)πe%!]$/.test(ex))ex+="×";ex+=mem<0?"("+s+")":s;render()}
+  store.set("mem",mem);updMem()}
+function updMem(){$("#memInd").textContent=mem?"M = "+fmt(mem):""}
+$("#btnSci").onclick=()=>{const on=!$("#sci").classList.contains("show");$("#sci").classList.toggle("show",on);$("#btnSci").classList.toggle("on",on);store.set("sci",on)};
+if(store.get("sci",false)){$("#sci").classList.add("show");$("#btnSci").classList.add("on")}
+function updAng(){$("#btnAng").textContent=angleDeg?"DEG":"RAD"}
+$("#btnAng").onclick=()=>{angleDeg=!angleDeg;store.set("deg",angleDeg);updAng();render()};updAng();
+$("#btnHist").onclick=()=>{renderHist();openSheet("#histSheet")};
+function renderHist(){const L=$("#histList");L.innerHTML="";
+  if(!hist.length){L.innerHTML='<div class="empty">Aucun calcul pour le moment</div>';return}
+  hist.forEach(h=>{const d=document.createElement("div");d.className="hist-item";
+    const e=document.createElement("div");e.className="e";e.textContent=h.e;const r=document.createElement("div");r.className="r";r.textContent="= "+h.r;
+    d.append(e,r);d.onclick=()=>{ex=toExpr(h.v);justEq=false;render();closeSheets()};L.append(d)})}
+$("#histClear").onclick=()=>{hist=[];store.set("hist",hist);renderHist()};
+$("#expr").onclick=()=>{const t=$("#res").textContent.replace(/^= /,"");if(t)copy(t.replace(/ /g,""))};
+function copy(t){try{navigator.clipboard.writeText(t).then(()=>toast("Copié : "+t),()=>toast("Copie impossible"))}catch(e){toast("Copie impossible")}}
+document.addEventListener("keydown",e=>{if(!$("#calc").classList.contains("active")||e.target.tagName==="INPUT")return;
+  const k=e.key,map={"*":"×","/":"÷","-":"−","+":"+",".":",",",":",","%":"%","^":"^","(":"(",")":")","!":"!"};
+  if(/^[0-9]$/.test(k))press(k);else if(map[k]){if(k==="("||k===")"){ex+=k;render()}else press(map[k])}
+  else if(k==="Enter"||k==="="){e.preventDefault();equals()}else if(k==="Backspace")del();else if(k==="Escape")clearAll()});
+render();
+
+/* ---------- Devises ---------- */
+const CUR=[
+  ["XOF","Franc CFA (UEMOA)"],["EUR","Euro"],["USD","Dollar américain"],["XAF","Franc CFA (CEMAC)"],["GBP","Livre sterling"],
+  ["CHF","Franc suisse"],["CAD","Dollar canadien"],["NGN","Naira nigérian"],["GHS","Cedi ghanéen"],["GNF","Franc guinéen"],
+  ["MAD","Dirham marocain"],["CDF","Franc congolais"],["ZAR","Rand sud-africain"],["CNY","Yuan chinois"],["JPY","Yen japonais"],
+  ["AED","Dirham des Émirats"],["SAR","Riyal saoudien"],["INR","Roupie indienne"],["TND","Dinar tunisien"],["DZD","Dinar algérien"],
+  ["EGP","Livre égyptienne"],["KES","Shilling kényan"],["BRL","Real brésilien"],["TRY","Livre turque"],["RUB","Rouble russe"]];
+const PARITY=655.957;
+/* Taux indicatifs par rapport à 1 USD, remplacés dès la première actualisation */
+const DEFAULT_RATES={USD:1,EUR:0.86,GBP:0.75,CHF:0.80,CAD:1.39,NGN:1470,GHS:11.5,GNF:8680,MAD:9.2,CDF:2850,ZAR:17.5,CNY:7.1,JPY:152,
+  AED:3.6725,SAR:3.75,INR:88.5,TND:2.95,DZD:130,EGP:48.5,KES:129,BRL:5.4,TRY:42,RUB:80};
+let rates=store.get("rates",null),ratesDate=store.get("ratesDate",null);
+if(!rates){rates=Object.assign({},DEFAULT_RATES)}
+function fixCFA(){rates.XOF=rates.EUR*PARITY;rates.XAF=rates.EUR*PARITY}
+fixCFA();
+const fromSel=$("#curFrom"),toSel=$("#curTo");
+CUR.forEach(([c,n])=>{[fromSel,toSel].forEach(s=>{const o=document.createElement("option");o.value=c;o.textContent=c+" · "+n;s.append(o)})});
+fromSel.value=store.get("cFrom","XOF");toSel.value=store.get("cTo","EUR");
+function convCur(a,f,t){return a/rates[f]*rates[t]}
+function updCur(){
+  const a=num($("#curAmt").value),f=fromSel.value,t=toSel.value;store.set("cFrom",f);store.set("cTo",t);
+  if(isNaN(a)){$("#curOut").textContent="-";$("#curList").innerHTML="";return}
+  $("#curOut").textContent=money(convCur(a,f,t),t);
+  const one=convCur(1,f,t);$("#curRate").textContent="1 "+f+" = "+fmt(one,one<0.01?6:4)+" "+t+"   ·   1 "+t+" = "+fmt(1/one,1/one<0.01?6:4)+" "+f;
+  const L=$("#curList");L.innerHTML="";
+  CUR.filter(([c])=>c!==f).forEach(([c,n])=>{const d=document.createElement("div");d.className="li";
+    const left=document.createElement("div");left.innerHTML='<span class="flag"></span>';left.firstChild.textContent=c;left.append(document.createTextNode(n));
+    const v=document.createElement("div");v.className="v";v.textContent=money(convCur(a,f,c),"");
+    d.append(left,v);d.onclick=()=>{toSel.value=c;updCur();window.scrollTo(0,0);$("#cur").scrollTop=0};L.append(d)});
+  updRateInfo();
+}
+function updRateInfo(){
+  const dot=$("#rateDot"),info=$("#rateInfo");
+  if(!ratesDate){dot.className="dot";info.textContent="Taux indicatifs intégrés. Actualisez dès que vous êtes connecté.";return}
+  const d=new Date(ratesDate),days=(Date.now()-d)/864e5;
+  dot.className="dot "+(days<2?"ok":"old");
+  info.textContent="Taux du "+d.toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+}
+function fmtInput(el){el.addEventListener("input",()=>{
+  const raw=el.value.replace(/[\s\u00a0\u202f]/g,"").replace(".",",");if(!/^−?-?\d*,?\d*$/.test(raw))return;
+  const [i,d]=raw.split(",");const pos=el.value.length-el.selectionStart;
+  el.value=groupInt(i)+(d!==undefined?","+d:"");try{el.setSelectionRange(el.value.length-pos,el.value.length-pos)}catch(e){}})}
+["#curAmt","#uAmt","#tvaAmt","#p1b","#p3a","#p3b","#rPrix","#cCap","#sTot"].forEach(s=>fmtInput($(s)));
+$("#curAmt").addEventListener("input",updCur);fromSel.onchange=updCur;toSel.onchange=updCur;
+$("#curSwap").onclick=()=>{const f=fromSel.value;fromSel.value=toSel.value;toSel.value=f;buzz();updCur()};
+$("#btnCopyCur").onclick=()=>copy($("#curOut").textContent);
+async function fetchRates(silent){
+  const btn=$("#btnRates");btn.disabled=true;btn.textContent="Actualisation…";
+  const sources=[
+    async()=>{const r=await fetch("https://open.er-api.com/v6/latest/USD",{cache:"no-store"});const j=await r.json();if(j.result!=="success")throw 0;return j.rates},
+    async()=>{const r=await fetch("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json",{cache:"no-store"});const j=await r.json();const o={};Object.keys(j.usd).forEach(k=>o[k.toUpperCase()]=j.usd[k]);return o}
+  ];
+  let ok=false;
+  for(const s of sources){try{const R=await s();const n={};let count=0;
+      CUR.forEach(([c])=>{if(R[c]){n[c]=R[c];count++}});
+      if(count>10&&n.EUR){n.USD=1;rates=Object.assign({},rates,n);fixCFA();ratesDate=new Date().toISOString();store.set("rates",rates);store.set("ratesDate",ratesDate);ok=true;break}
+    }catch(e){}}
+  btn.disabled=false;btn.textContent="Actualiser";
+  if(!silent||ok)toast(ok?"Taux mis à jour":"Pas de connexion : derniers taux conservés");updCur();
+}
+$("#btnRates").onclick=()=>fetchRates(false);
+updCur();
+if(navigator.onLine&&(!ratesDate||(Date.now()-new Date(ratesDate))>12*36e5))fetchRates(true);
+
+/* ---------- Unités ---------- */
+const UNITS={
+  "Longueur":[["km","Kilomètre",1000],["m","Mètre",1],["cm","Centimètre",.01],["mm","Millimètre",.001],["µm","Micromètre",1e-6],["mi","Mile",1609.344],["yd","Yard",.9144],["ft","Pied",.3048],["in","Pouce",.0254],["nmi","Mille marin",1852]],
+  "Masse":[["t","Tonne",1000],["kg","Kilogramme",1],["g","Gramme",.001],["mg","Milligramme",1e-6],["q","Quintal",100],["lb","Livre (lb)",.45359237],["oz","Once",.028349523125],["ct","Carat",.0002]],
+  "Surface":[["km²","Kilomètre carré",1e6],["ha","Hectare",1e4],["a","Are",100],["m²","Mètre carré",1],["cm²","Centimètre carré",1e-4],["ac","Acre",4046.8564224],["ft²","Pied carré",.09290304]],
+  "Volume":[["m³","Mètre cube",1000],["hl","Hectolitre",100],["l","Litre",1],["dl","Décilitre",.1],["cl","Centilitre",.01],["ml","Millilitre",.001],["gal","Gallon US",3.785411784],["bbl","Baril de pétrole",158.987294928],["cuil.","Cuillère à soupe",.015]],
+  "Température":[["°C","Degré Celsius"],["°F","Degré Fahrenheit"],["K","Kelvin"]],
+  "Vitesse":[["km/h","Kilomètre par heure",1/3.6],["m/s","Mètre par seconde",1],["mph","Mile par heure",.44704],["nd","Nœud",1852/3600]],
+  "Durée":[["an","Année (365 j)",31536000],["mois","Mois (30 j)",2592000],["sem","Semaine",604800],["j","Jour",86400],["h","Heure",3600],["min","Minute",60],["s","Seconde",1]],
+  "Données":[["To","Téraoctet",1e12],["Go","Gigaoctet",1e9],["Mo","Mégaoctet",1e6],["Ko","Kilooctet",1e3],["o","Octet",1],["bit","Bit",.125]],
+  "Énergie":[["kWh","Kilowattheure",3.6e6],["kJ","Kilojoule",1000],["J","Joule",1],["kcal","Kilocalorie",4184],["cal","Calorie",4.184]],
+  "Pression":[["bar","Bar",1e5],["atm","Atmosphère",101325],["kPa","Kilopascal",1000],["Pa","Pascal",1],["psi","Livre par pouce carré",6894.757293168],["mmHg","Millimètre de mercure",133.322387415]],
+  "Angle":[["°","Degré",Math.PI/180],["rad","Radian",1],["grad","Grade",Math.PI/200],["tr","Tour",2*Math.PI]],
+  "Carburant":[["l/100km","Litre aux 100 km"],["km/l","Kilomètre par litre"],["mpg","Mile par gallon US"]]
+};
+let ucat=store.get("ucat","Longueur");if(!UNITS[ucat])ucat="Longueur";
+const cats=$("#unitCats");
+Object.keys(UNITS).forEach(c=>{const b=document.createElement("button");b.className="chip"+(c===ucat?" on":"");b.textContent=c;b.onclick=()=>{ucat=c;store.set("ucat",c);$$("#unitCats .chip").forEach(x=>x.classList.toggle("on",x===b));fillUnits(true)};cats.append(b)});
+function toBase(v,u){if(ucat==="Température")return u==="°C"?v:u==="°F"?(v-32)*5/9:v-273.15;
+  if(ucat==="Carburant"){if(u==="l/100km")return v;if(u==="km/l")return 100/v;return 100/(v*1.609344/3.785411784)}
+  return v*UNITS[ucat].find(x=>x[0]===u)[2]}
+function fromBase(b,u){if(ucat==="Température")return u==="°C"?b:u==="°F"?b*9/5+32:b+273.15;
+  if(ucat==="Carburant"){if(u==="l/100km")return b;if(u==="km/l")return 100/b;return 100/b/1.609344*3.785411784}
+  return b/UNITS[ucat].find(x=>x[0]===u)[2]}
+function fillUnits(reset){
+  const L=UNITS[ucat],f=$("#uFrom"),t=$("#uTo");f.innerHTML="";t.innerHTML="";
+  L.forEach(([c,n])=>{[f,t].forEach(s=>{const o=document.createElement("option");o.value=c;o.textContent=n+" ("+c+")";s.append(o)})});
+  const saved=store.get("u_"+ucat,null);
+  if(saved){f.value=saved[0];t.value=saved[1]}else{f.value=L[0][0];t.value=L[1][0]}
+  if(!f.value)f.value=L[0][0];if(!t.value)t.value=L[1][0];
+  updUnit()}
+function updUnit(){
+  const v=num($("#uAmt").value),f=$("#uFrom").value,t=$("#uTo").value;store.set("u_"+ucat,[f,t]);
+  if(isNaN(v)){$("#uOut").textContent="-";$("#uList").innerHTML="";return}
+  const b=toBase(v,f);$("#uOut").textContent=fmt(fromBase(b,t),8)+" "+t;
+  const Ls=$("#uList");Ls.innerHTML="";
+  UNITS[ucat].filter(u=>u[0]!==f).forEach(([c,n])=>{const d=document.createElement("div");d.className="li";
+    const a=document.createElement("div");a.textContent=n;const r=document.createElement("div");r.className="v";r.textContent=fmt(fromBase(b,c),8)+" "+c;
+    d.append(a,r);d.onclick=()=>{$("#uTo").value=c;updUnit();$("#unit").scrollTop=0};Ls.append(d)})}
+$("#uAmt").addEventListener("input",updUnit);$("#uFrom").onchange=updUnit;$("#uTo").onchange=updUnit;
+$("#uSwap").onclick=()=>{const f=$("#uFrom").value;$("#uFrom").value=$("#uTo").value;$("#uTo").value=f;buzz();updUnit()};
+fillUnits(false);
+
+/* ---------- Outils ---------- */
+$$("#toolTabs .chip").forEach(b=>b.onclick=()=>{$$("#toolTabs .chip").forEach(x=>x.classList.toggle("on",x===b));$$(".tool").forEach(t=>t.hidden=t.id!=="t-"+b.dataset.t);store.set("tool",b.dataset.t)});
+const lastTool=store.get("tool","tva");const tb=$('#toolTabs [data-t="'+lastTool+'"]');if(tb)tb.click();
+const F=x=>isFinite(x)&&!isNaN(x)?fmt(x,2):"-";
+let tvaMode="ht";
+$$("#t-tva [data-mode]").forEach(b=>b.onclick=()=>{tvaMode=b.dataset.mode;$$("#t-tva [data-mode]").forEach(x=>x.classList.toggle("on",x===b));tools()});
+function tools(){
+  const a=num($("#tvaAmt").value),r=num($("#tvaRate").value)/100;
+  const ht=tvaMode==="ht"?a:a/(1+r);$("#tvaHT").textContent=F(ht);$("#tvaVal").textContent=F(ht*r);$("#tvaTTC").textContent=F(ht*(1+r));
+  $("#p1r").textContent=F(num($("#p1a").value)/100*num($("#p1b").value));
+  const p2=num($("#p2a").value)/num($("#p2b").value)*100;$("#p2r").textContent=isFinite(p2)?fmt(p2,2)+" %":"-";
+  const o=num($("#p3a").value),n=num($("#p3b").value),p3=(n-o)/o*100;$("#p3r").textContent=isFinite(p3)?(p3>0?"+":"")+fmt(p3,2)+" %":"-";
+  const pr=num($("#rPrix").value),rp=num($("#rPct").value)/100;$("#rEco").textContent=F(pr*rp);$("#rNet").textContent=F(pr*(1-rp));
+  const C=num($("#cCap").value),ti=num($("#cTaux").value)/100/12,N=Math.round(num($("#cMois").value));
+  let M=NaN;if(C>0&&N>0)M=ti>0?C*ti/(1-Math.pow(1+ti,-N)):C/N;
+  $("#cMens").textContent=F(M);$("#cTot").textContent=F(M*N);$("#cInt").textContent=F(M*N-C);
+  const T=num($("#sTot").value),P=Math.round(num($("#sNb").value)),X=num($("#sExtra").value)||0;const all=T*(1+X/100);
+  $("#sAll").textContent=F(all);$("#sPer").textContent=P>0?F(all/P):"-";
+  dates();
+}
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+const today=new Date();
+$("#d1").value=iso(new Date(today.getFullYear(),0,1));$("#d2").value=iso(today);$("#d3").value=iso(today);
+function dates(){
+  const a=$("#d1").value,b=$("#d2").value;
+  if(a&&b){const A=new Date(a+"T12:00:00"),B=new Date(b+"T12:00:00");const days=Math.round((B-A)/864e5);
+    $("#dDiff").textContent=fmt(Math.abs(days),0)+" jour"+(Math.abs(days)>1?"s":"");
+    let s=A<B?A:B,e=A<B?B:A;let y=e.getFullYear()-s.getFullYear(),m=e.getMonth()-s.getMonth(),d=e.getDate()-s.getDate();
+    if(d<0){m--;d+=new Date(e.getFullYear(),e.getMonth(),0).getDate()}if(m<0){y--;m+=12}
+    const parts=[];if(y)parts.push(y+" an"+(y>1?"s":""));if(m)parts.push(m+" mois");parts.push(d+" j");
+    $("#dDet").textContent=parts.join(" ")+" · "+fmt(Math.floor(Math.abs(days)/7),0)+" sem."}
+  else{$("#dDiff").textContent="-";$("#dDet").textContent="-"}
+  const c=$("#d3").value,n=parseInt($("#dN").value.replace("−","-"),10);
+  if(c&&!isNaN(n)){const D=new Date(c+"T12:00:00");D.setDate(D.getDate()+n);
+    const s=D.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});$("#dRes").textContent=s.charAt(0).toUpperCase()+s.slice(1)}
+  else $("#dRes").textContent="-";
+}
+$$("#tools input").forEach(i=>i.addEventListener("input",tools));
+tools();
+})();
+</script>
+</body>
+</html>
