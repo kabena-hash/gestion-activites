@@ -1,0 +1,13 @@
+COMPTE RENDU DE RÉUNION, version 1.0.0
+Conception et maintenance : P. Bendé André, netweb@gmail.com
+
+INSTALLATION
+Ordinateur : ouvrir index.html dans Chrome ou Edge. Pour l'installer comme logiciel, publier le dossier en ligne (Netlify) puis cliquer sur l'icône d'installation de la barre d'adresse.
+Téléphone : ouvrir la page publiée dans Chrome, menu, « Ajouter à l'écran d'accueil ».
+
+PREMIER LANCEMENT
+Paramètres : nom de l'institution, diocèse, ville, logo, couleur des documents.
+Accueil : « Voir un exemple complet » montre un procès-verbal entièrement rempli.
+
+DONNÉES
+Les réunions restent dans le navigateur de l'appareil. Faire régulièrement « Sauvegarde complète » (fichier .crreunion) et la garder sur clé USB. « Restaurer ou fusionner » intègre une sauvegarde venue d'un autre appareil.

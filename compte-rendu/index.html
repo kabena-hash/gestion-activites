@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Compte Rendu de Réunion</title>
+<meta name="description" content="Préparation, prise de notes en séance et rédaction automatique des comptes rendus et procès-verbaux de réunion.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2b5fd9">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{
+  --hue:220; --glass-a:.58; --blur:18px; --tilt:1; --fs:15px; --radius:18px;
+  --accent:hsl(var(--hue) 78% 52%);
+  --accent-2:hsl(calc(var(--hue) + 40) 80% 58%);
+  --accent-soft:hsl(var(--hue) 90% 52% / .14);
+  --bg:hsl(var(--hue) 45% 95%);
+  --bg-orb1:hsl(var(--hue) 90% 70%);
+  --bg-orb2:hsl(calc(var(--hue) + 60) 85% 72%);
+  --bg-orb3:hsl(calc(var(--hue) - 50) 85% 74%);
+  --glass:255 255 255;
+  --edge:rgba(255,255,255,.75);
+  --edge-2:rgba(20,30,60,.10);
+  --text:#0f1830; --muted:#55607a; --faint:#8b93a8;
+  --field:rgba(255,255,255,.78); --field-b:rgba(30,45,90,.16);
+  --ok:#1f9d63; --warn:#d98a10; --bad:#d23b4a; --info:var(--accent);
+  --shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 -1px 0 rgba(0,0,0,.03) inset, 0 18px 40px -18px rgba(20,35,80,.35), 0 6px 14px -8px rgba(20,35,80,.18);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:hsl(var(--hue) 35% 7%);
+  --bg-orb1:hsl(var(--hue) 85% 45%);
+  --bg-orb2:hsl(calc(var(--hue) + 60) 75% 40%);
+  --bg-orb3:hsl(calc(var(--hue) - 50) 75% 38%);
+  --glass:22 30 52;
+  --edge:rgba(255,255,255,.12);
+  --edge-2:rgba(0,0,0,.4);
+  --text:#e9eefb; --muted:#a3adc6; --faint:#6f7a95;
+  --field:rgba(10,16,32,.55); --field-b:rgba(255,255,255,.12);
+  --accent-soft:hsl(var(--hue) 90% 60% / .18);
+  --shadow:0 1px 0 rgba(255,255,255,.08) inset, 0 20px 46px -18px rgba(0,0,0,.75), 0 6px 14px -8px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:var(--fs)/1.5 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--text);background:var(--bg);-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+svg{width:18px;height:18px;flex:none}
+.card h2 svg{color:var(--accent)}
+.alert svg{color:var(--warn);width:20px;height:20px}
+::selection{background:var(--accent-soft)}
+
+/* ---------- Scène 3D ---------- */
+#scene{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#scene .orb{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55;animation:float 22s ease-in-out infinite}
+#scene .o1{width:46vmax;height:46vmax;left:-12vmax;top:-14vmax;background:var(--bg-orb1)}
+#scene .o2{width:38vmax;height:38vmax;right:-10vmax;top:18vh;background:var(--bg-orb2);animation-delay:-7s}
+#scene .o3{width:34vmax;height:34vmax;left:28vw;bottom:-16vmax;background:var(--bg-orb3);animation-delay:-13s}
+#scene .grid{position:absolute;left:-50%;right:-50%;bottom:-10%;height:60%;transform:perspective(600px) rotateX(62deg);transform-origin:bottom;background-image:linear-gradient(var(--edge-2) 1px,transparent 1px),linear-gradient(90deg,var(--edge-2) 1px,transparent 1px);background-size:56px 56px;mask-image:linear-gradient(to top,#000 10%,transparent 85%);-webkit-mask-image:linear-gradient(to top,#000 10%,transparent 85%);opacity:.6}
+:root[data-scene="uni"] #scene .orb,:root[data-scene="uni"] #scene .grid{display:none}
+:root[data-scene="aurore"] #scene .grid{display:none}
+@keyframes float{0%,100%{transform:translate3d(0,0,0) scale(1)}33%{transform:translate3d(4vw,3vh,0) scale(1.06)}66%{transform:translate3d(-3vw,5vh,0) scale(.96)}}
+:root[data-anim="off"] *{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){#scene .orb{animation:none}}
+
+/* ---------- Verre ---------- */
+.glass{background:rgb(var(--glass) / var(--glass-a));backdrop-filter:blur(var(--blur)) saturate(170%);-webkit-backdrop-filter:blur(var(--blur)) saturate(170%);border:1px solid var(--edge);border-radius:var(--radius);box-shadow:var(--shadow)}
+.tilt{transform-style:preserve-3d;transition:transform .25s ease, box-shadow .25s ease;will-change:transform}
+
+/* ---------- Disposition ---------- */
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh;gap:18px;padding:18px}
+aside.side{position:sticky;top:18px;height:calc(100vh - 36px);display:flex;flex-direction:column;padding:18px 12px;gap:4px}
+.brand{display:flex;gap:11px;align-items:center;padding:4px 8px 16px}
+.brand .logo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;font-weight:800;background:linear-gradient(145deg,var(--accent-2),var(--accent));box-shadow:0 10px 20px -8px var(--accent),0 1px 0 rgba(255,255,255,.5) inset;transform:perspective(200px) rotateX(10deg) rotateY(-10deg)}
+.brand b{display:block;font-size:15px;line-height:1.15}
+.brand small{color:var(--muted);font-size:12px;display:block;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav a{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;color:var(--muted);text-decoration:none;font-weight:600;cursor:pointer;position:relative;transition:background .2s,color .2s,transform .2s}
+.nav a:hover{background:var(--accent-soft);color:var(--text)}
+.nav a.on{color:var(--text);background:linear-gradient(90deg,var(--accent-soft),transparent);}
+.nav a.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--accent)}
+.nav svg{width:19px;height:19px;flex:none}
+.nav .cnt{margin-left:auto;font-size:11px;background:var(--accent);color:#fff;border-radius:10px;padding:1px 7px}
+.side .foot{margin-top:auto;font-size:11.5px;color:var(--faint);padding:8px 12px}
+main{min-width:0;padding-bottom:40px}
+.topbar{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.topbar h1{font-size:24px;margin:0;letter-spacing:-.3px}
+.topbar .sp{flex:1}
+.search{display:flex;align-items:center;gap:8px;padding:0 12px;height:42px;min-width:240px;border-radius:14px}
+.search input{border:0;background:transparent;outline:0;width:100%}
+.search kbd{font-size:11px;color:var(--faint);border:1px solid var(--field-b);border-radius:6px;padding:0 5px}
+
+/* ---------- Composants ---------- */
+.card{padding:18px}
+.card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.btn{--b:var(--accent);display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 15px;border-radius:12px;border:1px solid transparent;cursor:pointer;font-weight:650;font-size:13.5px;white-space:nowrap;color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--b) 82%,#fff),var(--b));box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 -2px 0 rgba(0,0,0,.14) inset,0 8px 16px -8px var(--b);transition:transform .12s,box-shadow .12s,filter .2s}
+.btn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.btn:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 2px 6px -3px var(--b)}
+.btn svg{width:17px;height:17px}
+.btn.ghost{color:var(--text);background:rgb(var(--glass) / .7);border-color:var(--field-b);box-shadow:0 1px 0 var(--edge) inset,0 4px 10px -6px rgba(0,0,0,.25)}
+.btn.ok{--b:var(--ok)} .btn.bad{--b:var(--bad)} .btn.warn{--b:var(--warn)}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px;border-radius:10px}
+.btn.icon{width:38px;padding:0}
+.btn.sm.icon{width:30px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row .sp{flex:1}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:650;color:var(--muted);min-width:0}
+.in,select.in,textarea.in{width:100%;font-weight:400;border:1px solid var(--field-b);background:var(--field);border-radius:11px;padding:9px 11px;outline:0;font-size:14px;color:var(--text);transition:border .15s,box-shadow .15s;min-width:0}
+textarea.in{resize:vertical;min-height:90px;line-height:1.55}
+.in:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.fields .wide{grid-column:1/-1}
+.muted{color:var(--muted)} .faint{color:var(--faint)} .small{font-size:12.5px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.pill.ok{background:rgba(31,157,99,.15);color:var(--ok)} .pill.bad{background:rgba(210,59,74,.14);color:var(--bad)} .pill.warn{background:rgba(217,138,16,.16);color:var(--warn)} .pill.grey{background:rgba(120,130,150,.15);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+.empty{padding:26px;text-align:center;color:var(--muted)}
+hr.s{border:0;border-top:1px solid var(--field-b);margin:14px 0}
+.tag-input{display:flex;gap:8px}
+
+/* Indicateurs */
+.kpi{padding:16px 18px;position:relative;overflow:hidden}
+.kpi .v{font-size:30px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+.kpi .l{color:var(--muted);font-size:12.5px;font-weight:600}
+.kpi .ic{position:absolute;right:14px;top:14px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,var(--c2,var(--accent-2)),var(--c1,var(--accent)));box-shadow:0 10px 18px -8px var(--c1,var(--accent));transform:perspective(160px) rotateY(-14deg)}
+.kpi .ic svg{width:20px;height:20px}
+
+/* Listes */
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:14px;background:rgb(var(--glass) / .5);border:1px solid var(--edge);cursor:pointer;transition:transform .15s,background .15s}
+.item:hover{transform:translateX(3px);background:rgb(var(--glass) / .8)}
+.item .ttl{font-weight:700}
+.item .sub{font-size:12.5px;color:var(--muted)}
+.item .date{width:50px;text-align:center;flex:none;border-radius:12px;padding:5px 0;background:linear-gradient(180deg,var(--accent-soft),transparent);border:1px solid var(--edge)}
+.item .date b{display:block;font-size:19px;line-height:1}
+.item .date span{font-size:10.5px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.tpl{padding:14px;cursor:pointer;text-align:left;border:1px solid var(--edge);background:rgb(var(--glass) / .5);border-radius:16px;display:flex;flex-direction:column;gap:4px;transition:transform .2s, box-shadow .2s}
+.tpl:hover{transform:translateY(-3px) perspective(400px) rotateX(4deg);box-shadow:var(--shadow)}
+.tpl b{font-size:14px}
+.tpl span{font-size:12px;color:var(--muted)}
+.tpl i{font-style:normal;font-size:22px}
+
+/* Onglets */
+.tabs{display:inline-flex;padding:4px;border-radius:14px;gap:4px}
+.tabs button{border:0;background:transparent;padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:650;color:var(--muted);display:flex;gap:7px;align-items:center}
+.tabs button .n{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--field-b);color:var(--text)}
+.tabs button.on{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 85%,#fff),var(--accent));color:#fff;box-shadow:0 8px 16px -8px var(--accent),0 1px 0 rgba(255,255,255,.4) inset}
+.tabs button.on .n{background:rgba(255,255,255,.25);color:#fff}
+
+/* Éditeur */
+.ed-head{display:flex;gap:12px;align-items:center;padding:12px 14px;margin-bottom:14px;flex-wrap:wrap}
+.ed-head input.title{flex:1;min-width:200px;border:0;background:transparent;font-size:20px;font-weight:800;outline:0;letter-spacing:-.2px}
+.saved{font-size:12px;color:var(--faint);display:flex;align-items:center;gap:6px}
+.saved .dot{color:var(--ok)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:5px 6px 5px 11px;border-radius:20px;border:1px solid var(--field-b);background:var(--field);font-size:13px;cursor:pointer;user-select:none}
+.chip .st{font-size:10.5px;font-weight:800;border-radius:10px;padding:1px 7px;color:#fff}
+.st-P{background:var(--ok)} .st-E{background:var(--warn)} .st-A{background:var(--bad)} .st-I{background:#7c6cf0}
+.chip .x{border:0;background:transparent;cursor:pointer;color:var(--faint);padding:0 4px;font-size:15px;line-height:1}
+.pt{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:start;padding:10px;border-radius:14px;border:1px solid var(--edge);background:rgb(var(--glass) / .45);margin-bottom:8px}
+.pt .num{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(145deg,var(--accent-2),var(--accent));box-shadow:0 6px 12px -6px var(--accent)}
+.pt .pf{display:grid;grid-template-columns:1fr 160px 90px;gap:8px}
+.pt .acts{display:flex;gap:4px}
+.quorum{display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:13px}
+.meter{flex:1;min-width:160px;height:10px;border-radius:10px;background:var(--field-b);overflow:hidden;position:relative}
+.meter i{position:absolute;inset:0 auto 0 0;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+.meter b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text);opacity:.6}
+
+/* Séance */
+.live{display:grid;grid-template-columns:290px 1fr;gap:16px;align-items:start}
+.clock{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:14px;flex-wrap:wrap}
+.clock .t{font-variant-numeric:tabular-nums;font-size:30px;font-weight:800;letter-spacing:-1px;line-height:1}
+.clock .lbl{font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.rec{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--bad)}
+.rec .dot{animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.agenda .a{padding:10px 12px;border-radius:12px;cursor:pointer;display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;border:1px solid transparent;margin-bottom:4px}
+.agenda .a:hover{background:var(--accent-soft)}
+.agenda .a.on{background:rgb(var(--glass) / .85);border-color:var(--edge);box-shadow:var(--shadow)}
+.agenda .a .n{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--field-b)}
+.agenda .a.on .n{background:var(--accent);color:#fff}
+.agenda .a.done .n{background:var(--ok);color:#fff}
+.agenda .a .tm{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.agenda .bar{grid-column:2/4;height:4px;border-radius:4px;background:var(--field-b);overflow:hidden}
+.agenda .bar i{display:block;height:100%;background:var(--accent)}
+.agenda .bar i.over{background:var(--bad)}
+.quick{display:flex;gap:8px;padding:8px;border-radius:16px;margin-bottom:14px;align-items:center}
+.quick input{flex:1;border:0;background:transparent;outline:0;font-size:15px;padding:6px 8px;min-width:0}
+.hint{font-size:11.5px;color:var(--faint);margin:-8px 4px 14px}
+.hint code{background:var(--field-b);padding:0 5px;border-radius:5px;color:var(--text)}
+.dec,.act{display:grid;gap:8px;padding:10px;border-radius:13px;border:1px solid var(--edge);background:rgb(var(--glass) / .45);margin-bottom:8px;position:relative}
+.dec{grid-template-columns:30px 1fr;border-left:3px solid var(--ok)}
+.dec .k{font-weight:800;color:var(--ok);font-size:13px;padding-top:9px}
+.dec .vote{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dec .vote input{width:64px}
+.act{grid-template-columns:1fr 170px 140px 110px 32px;border-left:3px solid var(--warn);align-items:center}
+.act.done{border-left-color:var(--ok);opacity:.8}
+.act.late{border-left-color:var(--bad)}
+.mic.on{--b:var(--bad);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(210,59,74,.5)}70%{box-shadow:0 0 0 12px rgba(210,59,74,0)}100%{box-shadow:0 0 0 0 rgba(210,59,74,0)}}
+.interim{font-style:italic;color:var(--faint);font-size:13px;min-height:18px;margin-top:6px}
+
+/* Compte rendu */
+.cr-wrap{display:grid;grid-template-columns:290px 1fr;gap:16px;align-items:start}
+.cr-opts{position:sticky;top:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.fmt{display:grid;gap:6px}
+.fmt label{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:12px;border:1px solid var(--field-b);cursor:pointer;background:var(--field)}
+.fmt label:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.fmt b{font-size:13.5px;display:block}
+.fmt span{font-size:11.5px;color:var(--muted)}
+.chk{display:flex;gap:9px;align-items:center;font-size:13px;cursor:pointer}
+.chk input{width:17px;height:17px;accent-color:var(--accent)}
+.stage{padding:6px 0 30px;overflow-x:auto}
+.stage .paper::before,.stage .paper::after{content:"";position:absolute;left:calc(var(--tilt) * 6px);right:calc(var(--tilt) * -6px);top:calc(var(--tilt) * 6px);bottom:calc(var(--tilt) * -6px);background:#f4f5f8;border-radius:4px;z-index:-1;box-shadow:0 10px 30px -12px rgba(10,20,50,.35)}
+.stage .paper::after{left:calc(var(--tilt) * 12px);right:calc(var(--tilt) * -12px);top:calc(var(--tilt) * 12px);bottom:calc(var(--tilt) * -12px);background:#e9ebf1;z-index:-2}
+.stage .paper{isolation:auto}
+.paper{width:210mm;max-width:100%;min-height:297mm;margin:0 auto;background:#fff;color:#1a1a1a;padding:18mm 17mm;border-radius:4px;box-shadow:0 2px 4px rgba(0,0,0,.08),0 30px 60px -20px rgba(10,20,50,.45),0 60px 90px -40px rgba(10,20,50,.35);position:relative;transform:translateZ(0);font-family:"Cambria","Georgia","Times New Roman",serif;font-size:11.5pt;line-height:1.5;color-scheme:light}
+
+/* Rendu du document (écran et impression) */
+.doc .dh{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;gap:10px;border-bottom:2px solid var(--doc-c,#1f3f7a);padding-bottom:10px;margin-bottom:14px}
+.doc .dh img{width:62px;height:62px;object-fit:contain}
+.doc .dh .c{text-align:center}
+.doc .dh .i1{font-weight:700;font-size:12.5pt;letter-spacing:.6px;text-transform:uppercase;color:var(--doc-c,#1f3f7a)}
+.doc .dh .i2{font-size:10pt;color:#444}
+.doc .dh .i3{font-size:9pt;color:#666}
+.doc .ref{display:flex;justify-content:space-between;font-size:9.5pt;color:#555;margin-bottom:6px}
+.doc .conf{display:inline-block;border:1.5px solid #b3261e;color:#b3261e;font:700 9pt/1 Arial,sans-serif;letter-spacing:2px;padding:4px 8px;border-radius:3px}
+.doc h1{font-size:15.5pt;text-align:center;margin:12px 0 2px;letter-spacing:.4px;text-transform:uppercase;color:#111}
+.doc .sub{text-align:center;font-style:italic;color:#444;margin:0 0 14px}
+.doc h2{font-size:12pt;margin:18px 0 6px;color:var(--doc-c,#1f3f7a);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid #d5dbe6;padding-bottom:3px;break-after:avoid}
+.doc h3{font-size:11.5pt;margin:12px 0 4px;color:#1a1a1a;break-after:avoid}
+.doc p{margin:0 0 7px;text-align:justify}
+.doc ul{margin:0 0 8px;padding-left:20px}
+.doc li{margin:0 0 3px}
+.doc table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:10pt;break-inside:auto}
+.doc th,.doc td{border:1px solid #b9c0cc;padding:5px 7px;text-align:left;vertical-align:top}
+.doc th{background:#eef2f8;font-weight:700;color:#1f2a44}
+.doc table.meta td{border:0;border-bottom:1px dotted #c8ced8;padding:3px 6px}
+.doc table.meta td:first-child{width:34%;color:#555;font-weight:600}
+.doc .box{border:1px solid #cdd6e6;background:#f5f8fd;border-left:4px solid var(--doc-c,#1f3f7a);padding:9px 12px;margin:8px 0 12px;border-radius:2px}
+.doc .box p:last-child{margin:0}
+.doc .decn{border-left:3px solid #1f9d63;background:#f3faf6;padding:6px 10px;margin:6px 0 8px}
+.doc .sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px;text-align:center;break-inside:avoid}
+.doc .sign div{min-height:90px}
+.doc .sign b{display:block;margin-bottom:56px}
+.doc .foot{margin-top:24px;font-size:8.5pt;color:#777;text-align:center;border-top:1px solid #ddd;padding-top:6px}
+
+/* Fenêtre modale, toasts */
+#modal{position:fixed;inset:0;z-index:100;display:none;place-items:center;padding:16px;background:rgba(6,12,30,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#modal.open{display:grid}
+#modal .box{width:min(680px,100%);max-height:90vh;overflow:auto;padding:22px;animation:pop .22s ease}
+#modal h3{margin:0 0 6px;font-size:18px}
+@keyframes pop{from{transform:perspective(800px) rotateX(10deg) translateY(20px) scale(.97);opacity:0}}
+#toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{padding:10px 16px;border-radius:14px;font-size:13.5px;font-weight:600;animation:pop .2s ease;max-width:90vw;text-align:center}
+.alert{display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:14px;margin-bottom:14px;font-size:13.5px;border:1px solid rgba(217,138,16,.35);background:rgba(217,138,16,.12)}
+
+/* Verrouillage */
+#lock{position:fixed;inset:0;z-index:300;display:none;place-items:center;padding:16px;background:var(--bg)}
+#lock.open{display:grid}
+#lock .box{width:min(360px,100%);padding:30px 26px;text-align:center}
+#lock input{text-align:center;font-size:24px;letter-spacing:10px;margin-top:14px}
+
+/* Aide */
+.help h3{margin:18px 0 6px}
+.help p,.help li{color:var(--muted)}
+.help code{background:var(--field-b);padding:1px 6px;border-radius:6px;color:var(--text)}
+.toc{columns:2;gap:20px}
+.toc a{display:block;color:var(--accent);text-decoration:none;padding:2px 0;cursor:pointer}
+
+/* Barre mobile */
+nav.mob{display:none}
+
+@media (max-width:1100px){
+  .live,.cr-wrap{grid-template-columns:1fr}
+  .cr-opts{position:static}
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr;padding:12px 12px 92px;gap:12px}
+  aside.side{display:none}
+  nav.mob{display:flex;position:fixed;left:10px;right:10px;bottom:10px;z-index:60;justify-content:space-around;padding:6px;border-radius:20px}
+  nav.mob a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:700;color:var(--muted);padding:6px 8px;border-radius:12px;cursor:pointer;text-decoration:none}
+  nav.mob a.on{color:var(--accent);background:var(--accent-soft)}
+  nav.mob svg{width:21px;height:21px}
+  .g2,.g3{grid-template-columns:1fr}
+  .topbar h1{font-size:20px}
+  .search{min-width:0;flex:1}
+  .pt .pf{grid-template-columns:1fr 1fr}
+  .pt .pf .in:first-child{grid-column:1/-1}
+  .act{grid-template-columns:1fr 1fr}
+  .act .in:first-child{grid-column:1/-1}
+  .tabs{display:flex;width:100%}
+  .tabs button{flex:1;justify-content:center;padding:8px 6px;font-size:13px}
+  .paper{padding:10mm 7mm;font-size:10.5pt;min-height:auto}
+  .doc .dh{grid-template-columns:44px 1fr 0}
+  .doc .dh img{width:42px;height:42px}
+  .toc{columns:1}
+  .clock .t{font-size:24px}
+}
+@media (max-width:480px){ .g4{grid-template-columns:1fr 1fr} .kpi .v{font-size:24px} .kpi .ic{display:none} }
+
+/* Impression */
+#print-root{display:none}
+@page{size:A4;margin:14mm 14mm 16mm}
+@media print{
+  body{background:#fff!important}
+  body>*:not(#print-root){display:none!important}
+  #print-root{display:block!important}
+  #print-root .paper{box-shadow:none;transform:none;padding:0;width:auto;min-height:0;border-radius:0}
+}
+</style>
+</head>
+<body>
+<div id="scene"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="grid"></div></div>
+
+<div class="app">
+  <aside class="side glass">
+    <div class="brand"><div class="logo">CR</div><div><b>Compte Rendu</b><small id="brand-sub">de réunion</small></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot">Version <span id="ver"></span><br>P. Bendé André</div>
+  </aside>
+  <main id="view"></main>
+</div>
+<nav class="mob glass" id="mobnav"></nav>
+
+<div id="modal"><div class="box glass" id="modal-box"></div></div>
+<div id="toasts"></div>
+<div id="lock"><div class="box glass"><div class="brand" style="justify-content:center"><div class="logo">CR</div></div><h3 style="margin:6px 0 0">Compte Rendu de Réunion</h3><p class="muted small">Tapez votre code pour ouvrir.</p><input class="in" id="lock-in" type="password" inputmode="numeric" autocomplete="off" aria-label="Code d'accès"></div></div>
+<div id="print-root"></div>
+
+<script>
+"use strict";
+const VERSION = "1.0.0";
+const STORE = "crreunion:v1";
+
+/* ================= Icônes ================= */
+const I = (p)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC = {
+  home:I('<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
+  list:I('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+  check:I('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
+  gear:I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  help:I('<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'),
+  plus:I('<path d="M12 5v14M5 12h14"/>'),
+  search:I('<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'),
+  trash:I('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
+  up:I('<path d="m18 15-6-6-6 6"/>'), down:I('<path d="m6 9 6 6 6-6"/>'),
+  play:I('<path d="M6 4l14 8-14 8z"/>'), stop:I('<rect x="5" y="5" width="14" height="14" rx="2"/>'), pause:I('<path d="M8 5v14M16 5v14"/>'),
+  mic:I('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/>'),
+  rec:I('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),
+  print:I('<path d="M6 9V2h12v7"/><rect x="6" y="14" width="12" height="8"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>'),
+  word:I('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13l1.5 5 2.5-5 2.5 5 1.5-5"/>'),
+  copy:I('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+  mail:I('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/>'),
+  spark:I('<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'),
+  doc:I('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>'),
+  users:I('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'),
+  gavel:I('<path d="m14 13-8.5 8.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/>'),
+  clock:I('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+  alert:I('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'),
+  dup:I('<path d="M8 4h10a2 2 0 0 1 2 2v10"/><rect x="4" y="8" width="12" height="12" rx="2"/>'),
+  dl:I('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'),
+  ul:I('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>'),
+  wand:I('<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M15 9h.01M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5"/>'),
+  back:I('<path d="M19 12H5M12 19l-7-7 7-7"/>'),
+  eye:I('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'),
+};
+
+/* ================= Modèles de réunion ================= */
+const TEMPLATES = [
+  {k:"generique", i:"🗂️", n:"Réunion ordinaire", d:"Structure standard, adaptable à tout groupe",
+   pts:["Ouverture et prière","Adoption de l'ordre du jour","Adoption du compte rendu précédent","Suivi des actions","Points à l'étude","Divers","Clôture"]},
+  {k:"cpp", i:"⛪", n:"Conseil pastoral", d:"Paroisse, c. 536 CIC", quorum:"majorite",
+   pts:["Prière d'ouverture","Adoption de l'ordre du jour","Lecture et adoption du procès-verbal précédent","Évaluation des activités pastorales","Programme pastoral à venir","Questions des mouvements et CEB","Divers","Prière de clôture"]},
+  {k:"cae", i:"💰", n:"Conseil pour les affaires économiques", d:"c. 537 et 1280 CIC", quorum:"majorite",
+   pts:["Prière d'ouverture","Adoption de l'ordre du jour","Situation de trésorerie","Examen des dépenses et recettes","Travaux et patrimoine","Budget prévisionnel","Divers","Clôture"]},
+  {k:"presb", i:"✝️", n:"Conseil presbytéral", d:"c. 495 à 501 CIC", quorum:"majorite",
+   pts:["Prière d'ouverture","Mot de l'Évêque","Adoption de l'ordre du jour","Approbation du procès-verbal précédent","Questions soumises à l'avis du conseil","Vie et ministère des prêtres","Divers","Prière de clôture"]},
+  {k:"hopital", i:"🏥", n:"Réunion hospitalière", d:"Personnel, aumônerie, direction",
+   pts:["Accueil et prière","Adoption de l'ordre du jour","Point sur les services","Accompagnement spirituel des malades","Difficultés rencontrées","Propositions et décisions","Divers","Clôture"]},
+  {k:"ethique", i:"⚖️", n:"Comité d'éthique", d:"Séance confidentielle", conf:true, quorum:"majorite",
+   pts:["Ouverture et rappel de la confidentialité","Adoption de l'ordre du jour","Dossiers en cours","Nouveaux signalements","Délibérations et avis","Mesures décidées","Clôture"]},
+  {k:"assurance", i:"🩺", n:"Assurance maladie des prêtres", d:"Gestion, remboursements, fonds social",
+   pts:["Ouverture","Adoption de l'ordre du jour","Situation des adhésions","Remboursements et prises en charge","Fonds social","Relations avec les prestataires","Divers","Clôture"]},
+  {k:"mouvement", i:"🙏", n:"Mouvement ou groupe de prière", d:"Bureau, comité, assemblée",
+   pts:["Louange et prière","Adoption de l'ordre du jour","Compte rendu des activités","Formation spirituelle","Programme du trimestre","Finances","Divers","Prière finale"]},
+];
+
+/* ================= Utilitaires ================= */
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
+const uid = ()=> (crypto.randomUUID ? crypto.randomUUID() : 'id'+Date.now().toString(36)+Math.random().toString(36).slice(2));
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = ()=> new Date().toISOString().slice(0,10);
+const nowHM = ()=> { const d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
+const JOURS=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+const MOIS=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const MOIS3=["janv","févr","mars","avr","mai","juin","juil","août","sept","oct","nov","déc"];
+function pd(iso){ if(!iso) return null; const [y,m,d]=iso.split("-").map(Number); return new Date(y,m-1,d); }
+function dLong(iso){ const d=pd(iso); return d? `${JOURS[d.getDay()]} ${d.getDate()===1?"1er":d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}` : ""; }
+function dShort(iso){ const d=pd(iso); return d? `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`:""; }
+function hFr(hm){ if(!hm) return ""; const [h,m]=hm.split(":"); return `${+h} h ${m==="00"?"":m}`.trim(); }
+function mins(hm){ if(!hm) return null; const [h,m]=hm.split(":").map(Number); return h*60+m; }
+function durFr(min){ if(min==null||min<0) return ""; const h=Math.floor(min/60), m=min%60; return h? `${h} h ${m?String(m).padStart(2,"0"):""}`.trim() : `${m} min`; }
+function mmss(s){ s=Math.max(0,Math.round(s||0)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); }
+function nbFr(n){
+  const u=["zéro","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","onze","douze","treize","quatorze","quinze","seize"];
+  const d=["","dix","vingt","trente","quarante","cinquante","soixante"];
+  if(n<17) return u[n]; if(n<20) return "dix-"+u[n-10];
+  if(n<70){ const t=Math.floor(n/10), r=n%10; return d[t]+(r===0?"":r===1?" et un":"-"+u[r]); }
+  if(n<80) return n===71?"soixante et onze":"soixante-"+nbFr(n-60);
+  if(n<100){ const r=n-80; return "quatre-vingt"+(r===0?"s":"-"+nbFr(r)); }
+  if(n<1000){ const c=Math.floor(n/100), r=n%100; let s=c===1?"cent":u[c]+" cent"; if(r===0&&c>1) s+="s"; return r? s+" "+nbFr(r):s; }
+  const m=Math.floor(n/1000), r=n%1000; const s=m===1?"mille":nbFr(m)+" mille"; return r? s+" "+nbFr(r):s;
+}
+function dWords(iso){ const d=pd(iso); if(!d) return ""; const j=d.getDate(); return `le ${JOURS[d.getDay()]} ${j===1?"premier":nbFr(j)} ${MOIS[d.getMonth()]} de l'an ${nbFr(d.getFullYear())}`; }
+function hWords(hm){ if(!hm) return ""; const [h,m]=hm.split(":").map(Number); return `${h===0?"zéro":nbFr(h).replace(/un$/,"une")} heure${h>1?"s":""}${m?" "+nbFr(m):""}`; }
+function aLieu(l){ l=String(l||"").trim(); if(!l) return ""; if(/^(à|au|aux|en|dans|chez|sur)\s/i.test(l)) return l; if(/^(salle|chapelle|cathédrale|église|maison|résidence|paroisse|bibliothèque|cour|mairie|direction|clinique|communauté)\b/i.test(l)) return "en la "+l[0].toLowerCase()+l.slice(1); if(/^(bureau|presbytère|centre|siège|foyer|réfectoire|évêché|séminaire|secrétariat)\b/i.test(l)) return "au "+l[0].toLowerCase()+l.slice(1); if(/^(hôpital|amphithéâtre|oratoire|auditorium)\b/i.test(l)) return "à l'"+l[0].toLowerCase()+l.slice(1); return "à "+l; }
+function cap(s){ s=String(s||"").trim(); return s? s[0].toUpperCase()+s.slice(1):s; }
+function sentence(s){ s=cap(s); if(s && !/[.!?:;…»)]$/.test(s)) s+="."; return s; }
+function plural(n,s,p){ return n+" "+(n>1?(p||s+"s"):s); }
+function debounce(fn,ms){ let h; return (...a)=>{ clearTimeout(h); h=setTimeout(()=>fn(...a),ms); }; }
+function isLate(a){ return a.statut!=="fait" && a.echeance && a.echeance < today(); }
+function download(name, data, type){ const b=data instanceof Blob?data:new Blob([data],{type}); const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+function slug(s){ return String(s||"reunion").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"reunion"; }
+async function sha(s){ const b=await crypto.subtle.digest("SHA-256", new TextEncoder().encode("crr|"+s)); return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join(""); }
+
+/* ================= Données ================= */
+const DEF_SETTINGS = {
+  inst:{nom:"", sous:"", diocese:"", lieu:"", adresse:"", logo:"", couleurDoc:"#1f3f7a"},
+  aff:{theme:"auto", hue:220, verre:58, flou:18, relief:true, reliefForce:1, anim:true, scene:"orbes", taille:15},
+  cr:{format:"detaille", synthese:true, votes:true, tableauActions:true, presences:true, signatures:true, polir:true, pied:true},
+  secu:{pin:"", delai:10},
+};
+let DB = {meetings:[], settings:structuredClone(DEF_SETTINGS)};
+function load(){
+  try{ const r=localStorage.getItem(STORE); if(r){ const o=JSON.parse(r); DB.meetings=o.meetings||[]; DB.settings=deepMerge(structuredClone(DEF_SETTINGS), o.settings||{}); } }catch(e){ console.warn(e); }
+}
+function deepMerge(a,b){ for(const k in b){ if(b[k] && typeof b[k]==="object" && !Array.isArray(b[k])) a[k]=deepMerge(a[k]||{}, b[k]); else a[k]=b[k]; } return a; }
+let saveTimer=null;
+function save(){ try{ localStorage.setItem(STORE, JSON.stringify(DB)); markSaved(); }catch(e){ toast("Mémoire du navigateur pleine : exportez une sauvegarde.", "bad"); } }
+const saveSoon = debounce(save, 500);
+function touch(m){ m.modifieLe = new Date().toISOString(); saveSoon(); markSaving(); }
+function markSaving(){ const s=$("#saved"); if(s) s.innerHTML='<span class="dot" style="color:var(--warn)"></span>Enregistrement…'; }
+function markSaved(){ const s=$("#saved"); if(s) s.innerHTML='<span class="dot"></span>Enregistré '+nowHM(); }
+
+function newMeeting(tplKey, from){
+  const t = TEMPLATES.find(x=>x.k===tplKey) || TEMPLATES[0];
+  const m = {
+    id:uid(), titre:t.n, type:t.k, reference:"", date:today(), heureDebut:"", heureFin:"", lieu:DB.settings.inst.lieu||"", mode:"presentiel",
+    president:"", secretaire:"", convoquePar:"", objet:"", quorum:t.quorum||"aucun", confidentiel:!!t.conf,
+    participants:[], points:t.pts.map(x=>({id:uid(), titre:x, rapporteur:"", duree:10, temps:0, notes:"", redaction:"", decisions:[]})),
+    actions:[], divers:"", prochaine:{date:"",heure:"",lieu:""}, synthese:"", notesBrutes:"", statut:"brouillon",
+    creeLe:new Date().toISOString(), modifieLe:new Date().toISOString()
+  };
+  if(from){
+    Object.assign(m,{titre:from.titre, type:from.type, lieu:from.prochaine.lieu||from.lieu, president:from.president, secretaire:from.secretaire, quorum:from.quorum, confidentiel:from.confidentiel, mode:from.mode});
+    m.date = from.prochaine.date || today(); m.heureDebut = "";
+    m.participants = from.participants.map(p=>({...p, id:uid(), statut:p.statut==="I"?"I":"P"}));
+    const open = from.actions.filter(a=>a.statut!=="fait");
+    const suivi = m.points.find(p=>/suivi des actions/i.test(p.titre)) || m.points[Math.min(2,m.points.length)] ;
+    if(open.length){
+      const pt = /suivi/i.test(suivi?.titre||"") ? suivi : (m.points.splice(2,0,{id:uid(),titre:"Suivi des actions de la réunion précédente",rapporteur:"",duree:10,temps:0,notes:"",redaction:"",decisions:[]}), m.points[2]);
+      pt.notes = "Actions reprises de la réunion du "+dShort(from.date)+" :\n"+open.map(a=>"- "+a.texte+(a.resp?" ("+a.resp+")":"")).join("\n");
+      open.forEach(a=>m.actions.push({...a, id:uid(), pointId:pt.id, reprise:true}));
+    }
+  }
+  return m;
+}
+
+/* ================= État de l'interface ================= */
+const S = { view:"dash", cur:null, tab:"prep", pt:0, running:false, q:"", filtre:"", aFiltre:"ouvertes", aResp:"", rec:null, recT:0, dict:null };
+const cur = ()=> DB.meetings.find(m=>m.id===S.cur);
+
+/* ================= Affichage, thème ================= */
+function applyDisplay(){
+  const a=DB.settings.aff, r=document.documentElement;
+  const dark = a.theme==="sombre" || (a.theme==="auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  r.dataset.theme = dark? "dark":"light";
+  r.style.setProperty("--hue", a.hue);
+  r.style.setProperty("--glass-a", (a.verre/100).toFixed(2));
+  r.style.setProperty("--blur", a.flou+"px");
+  r.style.setProperty("--tilt", a.relief? a.reliefForce : 0);
+  r.style.setProperty("--fs", a.taille+"px");
+  r.dataset.anim = a.anim? "on":"off";
+  r.dataset.scene = a.scene;
+  $('meta[name="theme-color"]').content = dark? "#0b1020" : `hsl(${a.hue} 78% 52%)`;
+  const i=DB.settings.inst; $("#brand-sub").textContent = i.nom || "de réunion";
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyDisplay);
+
+/* Relief 3D au survol */
+document.addEventListener("pointermove", e=>{
+  const a=DB.settings.aff; if(!a.relief || !a.anim || e.pointerType!=="mouse") return;
+  const el=e.target.closest(".tilt"); $$(".tilt.tilting").forEach(x=>{ if(x!==el){ x.style.transform=""; x.classList.remove("tilting"); }});
+  if(!el) return; const r=el.getBoundingClientRect(); const x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5; const f=4*a.reliefForce;
+  el.classList.add("tilting"); el.style.transform=`perspective(900px) rotateX(${(-y*f).toFixed(2)}deg) rotateY(${(x*f).toFixed(2)}deg) translateZ(0)`;
+});
+
+/* ================= Navigation ================= */
+const NAV=[["dash","Accueil",IC.home],["list","Réunions",IC.list],["actions","Actions",IC.check],["settings","Paramètres",IC.gear],["help","Aide",IC.help]];
+function renderNav(){
+  const open = DB.meetings.reduce((n,m)=>n+m.actions.filter(a=>a.statut!=="fait").length,0);
+  const v = S.view==="edit"?"list":S.view;
+  $("#nav").innerHTML = NAV.map(([k,l,ic])=>`<a data-go="${k}" class="${v===k?"on":""}">${ic}<span>${l}</span>${k==="actions"&&open?`<span class="cnt">${open}</span>`:""}</a>`).join("");
+  $("#mobnav").innerHTML = NAV.map(([k,l,ic])=>`<a data-go="${k}" class="${v===k?"on":""}">${ic}<span>${l}</span></a>`).join("");
+}
+function go(v, opts={}){ stopDictation(); S.view=v; Object.assign(S,opts); render(); window.scrollTo({top:0}); }
+
+function render(){
+  renderNav();
+  const V={dash:vDash, list:vList, edit:vEdit, actions:vActions, settings:vSettings, help:vHelp}[S.view]||vDash;
+  $("#view").innerHTML = V();
+  after();
+}
+function after(){
+  if(S.view==="edit" && S.tab==="cr") drawReport();
+  if(S.view==="edit" && S.tab==="live") updClock();
+}
+
+/* ================= Vues ================= */
+function topbar(title, extra=""){
+  return `<div class="topbar"><h1>${title}</h1><div class="sp"></div>
+  <label class="search glass">${IC.search}<input id="gsearch" placeholder="Rechercher une réunion, une décision…" value="${esc(S.q)}"><kbd>Ctrl K</kbd></label>${extra}</div>`;
+}
+function alertInst(){ return DB.settings.inst.nom? "" : `<div class="alert">${IC.alert}<span>Renseignez le nom de votre institution dans <a data-go="settings" style="color:var(--accent);cursor:pointer;font-weight:700">Paramètres</a> : il figure en tête de chaque compte rendu.</span></div>`; }
+
+function stats(){
+  let dec=0, open=0, late=0; DB.meetings.forEach(m=>{ m.points.forEach(p=>dec+=p.decisions.length); m.actions.forEach(a=>{ if(a.statut!=="fait"){open++; if(isLate(a)) late++;} }); });
+  return {n:DB.meetings.length, dec, open, late};
+}
+function kpi(v,l,ic,c1,c2){ return `<div class="kpi glass tilt" style="--c1:${c1};--c2:${c2}"><div class="ic">${ic}</div><div class="v">${v}</div><div class="l">${l}</div></div>`; }
+
+function meetingItem(m){
+  const d=pd(m.date)||new Date(); const nd=m.points.reduce((n,p)=>n+p.decisions.length,0); const na=m.actions.length;
+  const t=TEMPLATES.find(x=>x.k===m.type);
+  return `<div class="item" data-open="${m.id}"><div class="date"><b>${d.getDate()}</b><span>${MOIS3[d.getMonth()]} ${String(d.getFullYear()).slice(2)}</span></div>
+  <div style="flex:1;min-width:0"><div class="ttl">${esc(m.titre||"Sans titre")}</div><div class="sub">${t?t.i+" ":""}${esc(m.lieu||"Lieu à préciser")} · ${plural(m.participants.filter(p=>p.statut==="P").length,"présent")} · ${plural(nd,"décision")} · ${plural(na,"action")}</div></div>
+  ${m.confidentiel?'<span class="pill bad">Confidentiel</span>':""}<span class="pill ${m.statut==="valide"?"ok":"grey"}">${m.statut==="valide"?"Validé":"Brouillon"}</span></div>`;
+}
+
+function vDash(){
+  const s=stats(); const rec=[...DB.meetings].sort((a,b)=>(b.date+b.modifieLe).localeCompare(a.date+a.modifieLe)).slice(0,5);
+  const acts=[]; DB.meetings.forEach(m=>m.actions.forEach(a=>{ if(a.statut!=="fait") acts.push({a,m}); }));
+  acts.sort((x,y)=>(x.a.echeance||"9999").localeCompare(y.a.echeance||"9999"));
+  const h=new Date().getHours();
+  return topbar(h<13?"Bonjour":h<18?"Bon après-midi":"Bonsoir") + alertInst() + `
+  <div class="grid g4" style="margin-bottom:16px">
+    ${kpi(s.n,"Réunions enregistrées",IC.list,"hsl(var(--hue) 78% 52%)","hsl(calc(var(--hue) + 40) 80% 60%)")}
+    ${kpi(s.dec,"Décisions consignées",IC.gavel,"#1f9d63","#4fd39a")}
+    ${kpi(s.open,"Actions ouvertes",IC.check,"#d98a10","#f5c04a")}
+    ${kpi(s.late,"Actions en retard",IC.alert,"#d23b4a","#ff7f8c")}
+  </div>
+  <div class="card glass" style="margin-bottom:16px"><h2>${IC.plus} Nouvelle réunion<span class="sp"></span><button class="btn ghost sm" data-act="demo">${IC.eye} Voir un exemple complet</button></h2>
+    <div class="grid g4">${TEMPLATES.map(t=>`<button class="tpl" data-new="${t.k}"><i>${t.i}</i><b>${t.n}</b><span>${t.d}</span></button>`).join("")}</div>
+  </div>
+  <div class="grid g2">
+    <div class="card glass"><h2>${IC.list} Réunions récentes<span class="sp"></span><a data-go="list" class="small" style="color:var(--accent);cursor:pointer">Tout voir</a></h2>
+      <div class="list">${rec.length? rec.map(meetingItem).join("") : `<div class="empty">Choisissez un modèle ci-dessus pour créer votre première réunion.</div>`}</div></div>
+    <div class="card glass"><h2>${IC.check} Actions à suivre<span class="sp"></span><a data-go="actions" class="small" style="color:var(--accent);cursor:pointer">Tout voir</a></h2>
+      <div class="list">${acts.length? acts.slice(0,6).map(({a,m})=>`<div class="item" data-open="${m.id}" data-tab="live"><span class="pill ${isLate(a)?"bad":a.prio==="haute"?"warn":"grey"}">${a.echeance?dShort(a.echeance):"Sans date"}</span><div style="flex:1;min-width:0"><div class="ttl" style="font-weight:600">${esc(a.texte)}</div><div class="sub">${esc(a.resp||"Responsable à désigner")} · ${esc(m.titre)}</div></div></div>`).join("") : `<div class="empty">Toutes les actions sont réalisées.</div>`}</div></div>
+  </div>`;
+}
+
+function searchHit(m,q){
+  const hay=[m.titre,m.lieu,m.objet,m.president,m.synthese,m.divers,...m.participants.map(p=>p.nom),...m.points.flatMap(p=>[p.titre,p.notes,p.redaction,...p.decisions.map(d=>d.texte)]),...m.actions.map(a=>a.texte+" "+a.resp)].join(" ").toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w));
+}
+function vList(){
+  let L=[...DB.meetings].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  if(S.q) L=L.filter(m=>searchHit(m,S.q)); if(S.filtre) L=L.filter(m=>m.type===S.filtre);
+  return topbar("Réunions", `<button class="btn" data-act="newpick">${IC.plus} Nouvelle</button>`) + `
+  <div class="card glass"><div class="row" style="margin-bottom:12px"><select class="in" id="ftype" style="max-width:280px"><option value="">Tous les types</option>${TEMPLATES.map(t=>`<option value="${t.k}" ${S.filtre===t.k?"selected":""}>${t.i} ${t.n}</option>`).join("")}</select><span class="sp"></span><span class="muted small">${plural(L.length,"réunion")}</span>
+  <button class="btn ghost sm" data-act="export">${IC.dl} Sauvegarder</button><button class="btn ghost sm" data-act="import">${IC.ul} Restaurer ou fusionner</button></div>
+  <div class="list">${L.length? L.map(meetingItem).join("") : `<div class="empty">${S.q?"Aucun résultat pour cette recherche.":"La liste est vide. Créez une réunion depuis l'accueil."}</div>`}</div></div>`;
+}
+
+/* ---------- Éditeur ---------- */
+function vEdit(){
+  const m=cur(); if(!m) return vList();
+  const tabs=[["prep","Préparation"],["live","Séance"],["cr","Compte rendu"]];
+  return `<div class="ed-head glass">
+    <button class="btn ghost icon" data-go="list" title="Retour">${IC.back}</button>
+    <input class="title" data-f="titre" value="${esc(m.titre)}" placeholder="Titre de la réunion" aria-label="Titre">
+    <span class="saved" id="saved"><span class="dot"></span>Enregistré</span>
+    <select class="in" data-f="statut" style="width:auto"><option value="brouillon" ${m.statut!=="valide"?"selected":""}>Brouillon</option><option value="valide" ${m.statut==="valide"?"selected":""}>Validé</option></select>
+    <button class="btn ghost sm icon" data-act="dupnext" title="Préparer la réunion suivante">${IC.dup}</button>
+    <button class="btn ghost sm icon" data-act="delmeeting" title="Supprimer">${IC.trash}</button>
+  </div>
+  <div class="row" style="margin-bottom:14px"><div class="tabs glass">${tabs.map(([k,l],i)=>`<button data-tab="${k}" class="${S.tab===k?"on":""}"><span class="n">${i+1}</span>${l}</button>`).join("")}</div></div>
+  <div id="tabpanel">${S.tab==="prep"?tPrep(m):S.tab==="live"?tLive(m):tCR(m)}</div>`;
+}
+
+function quorumInfo(m){
+  const mem=m.participants.filter(p=>p.statut!=="I"); const pres=mem.filter(p=>p.statut==="P").length; const tot=mem.length;
+  const req = m.quorum==="majorite"? Math.floor(tot/2)+1 : m.quorum==="deuxtiers"? Math.ceil(tot*2/3) : 0;
+  return {tot,pres,req,ok: req? pres>=req : true, exc:mem.filter(p=>p.statut==="E").length, abs:mem.filter(p=>p.statut==="A").length, inv:m.participants.filter(p=>p.statut==="I").length};
+}
+function tPrep(m){
+  const q=quorumInfo(m); const tot=m.points.reduce((n,p)=>n+(+p.duree||0),0);
+  return `<div class="grid" style="grid-template-columns:minmax(0,1fr)">
+  <div class="card glass"><h2>${IC.doc} Informations</h2>
+    <div class="fields">
+      <label class="f">Type<select class="in" data-f="type">${TEMPLATES.map(t=>`<option value="${t.k}" ${m.type===t.k?"selected":""}>${t.n}</option>`).join("")}</select></label>
+      <label class="f">Date<input class="in" type="date" data-f="date" value="${esc(m.date)}"></label>
+      <label class="f">Heure d'ouverture<input class="in" type="time" data-f="heureDebut" value="${esc(m.heureDebut)}"></label>
+      <label class="f">Heure de clôture<input class="in" type="time" data-f="heureFin" value="${esc(m.heureFin)}"></label>
+      <label class="f">Lieu<input class="in" data-f="lieu" value="${esc(m.lieu)}" placeholder="Salle, bâtiment"></label>
+      <label class="f">Modalité<select class="in" data-f="mode"><option value="presentiel" ${m.mode==="presentiel"?"selected":""}>Présentiel</option><option value="visio" ${m.mode==="visio"?"selected":""}>Visioconférence</option><option value="mixte" ${m.mode==="mixte"?"selected":""}>Mixte</option></select></label>
+      <label class="f">Présidence<input class="in" data-f="president" list="dl-part" value="${esc(m.president)}" placeholder="Nom et qualité"></label>
+      <label class="f">Secrétaire de séance<input class="in" data-f="secretaire" list="dl-part" value="${esc(m.secretaire)}"></label>
+      <label class="f">Convocation par<input class="in" data-f="convoquePar" value="${esc(m.convoquePar)}" placeholder="Autorité qui convoque"></label>
+      <label class="f">Référence<input class="in" data-f="reference" value="${esc(m.reference)}" placeholder="Ex. CP/2026/07"></label>
+      <label class="f">Quorum<select class="in" data-f="quorum" data-rerender="1"><option value="aucun" ${m.quorum==="aucun"?"selected":""}>Sans quorum</option><option value="majorite" ${m.quorum==="majorite"?"selected":""}>Majorité absolue</option><option value="deuxtiers" ${m.quorum==="deuxtiers"?"selected":""}>Deux tiers</option></select></label>
+      <label class="f" style="justify-content:flex-end"><span class="chk" style="height:40px"><input type="checkbox" data-f="confidentiel" ${m.confidentiel?"checked":""}> Séance confidentielle</span></label>
+      <label class="f wide">Objet de la réunion<textarea class="in" data-f="objet" style="min-height:60px" placeholder="But principal, contexte">${esc(m.objet)}</textarea></label>
+    </div></div>
+
+  <div class="card glass"><h2>${IC.users} Participants <span class="pill">${m.participants.length}</span><span class="sp"></span><button class="btn ghost sm" data-act="bulkpart">Coller une liste</button></h2>
+    <div class="tag-input" style="margin-bottom:12px"><input class="in" id="np-nom" placeholder="Nom (Entrée pour ajouter)"><input class="in" id="np-fn" placeholder="Fonction, qualité" style="max-width:220px"><button class="btn" data-act="addpart">${IC.plus}</button></div>
+    <div class="chips">${m.participants.map(p=>`<span class="chip" data-cycle="${p.id}" title="Cliquer pour changer le statut"><span class="st st-${p.statut}">${{P:"Présent",E:"Excusé",A:"Absent",I:"Invité"}[p.statut]}</span>${esc(p.nom)}${p.fonction?` <span class="faint small">${esc(p.fonction)}</span>`:""}<button class="x" data-delpart="${p.id}" aria-label="Retirer">×</button></span>`).join("") || `<span class="muted small">Ajoutez les membres convoqués. Un clic sur un nom fait passer son statut de Présent à Excusé, Absent, puis Invité.</span>`}</div>
+    <datalist id="dl-part">${m.participants.map(p=>`<option value="${esc(p.nom)}">`).join("")}</datalist>
+    ${m.participants.length?`<hr class="s"><div class="quorum"><span><b>${q.pres}</b> présents sur <b>${q.tot}</b> membres</span><span class="faint">${q.exc} excusés, ${q.abs} absents, ${q.inv} invités</span><div class="meter"><i style="width:${q.tot?q.pres/q.tot*100:0}%"></i>${q.req?`<b style="left:${q.req/q.tot*100}%"></b>`:""}</div>${q.req?`<span class="pill ${q.ok?"ok":"bad"}">${q.ok?"Quorum atteint":"Quorum : "+q.req+" requis"}</span>`:""}</div>`:""}
+  </div>
+
+  <div class="card glass"><h2>${IC.list} Ordre du jour <span class="pill">${m.points.length} points · ${durFr(tot)}</span><span class="sp"></span><button class="btn sm" data-act="addpt">${IC.plus} Point</button></h2>
+    ${m.points.map((p,i)=>`<div class="pt"><div class="num">${i+1}</div><div class="pf"><input class="in" data-f="points.${i}.titre" value="${esc(p.titre)}" placeholder="Intitulé du point"><input class="in" list="dl-part" data-f="points.${i}.rapporteur" value="${esc(p.rapporteur)}" placeholder="Rapporteur"><input class="in" type="number" min="0" data-num="1" data-f="points.${i}.duree" value="${p.duree||""}" title="Durée prévue en minutes" placeholder="min"></div>
+    <div class="acts"><button class="btn ghost sm icon" data-mvpt="${i}:-1" title="Monter">${IC.up}</button><button class="btn ghost sm icon" data-mvpt="${i}:1" title="Descendre">${IC.down}</button><button class="btn ghost sm icon" data-delpt="${i}" title="Supprimer">${IC.trash}</button></div></div>`).join("")}
+    <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" data-tab="live">${IC.play} Passer à la séance</button></div>
+  </div></div>`;
+}
+
+function tLive(m){
+  if(S.pt>=m.points.length) S.pt=Math.max(0,m.points.length-1);
+  const p=m.points[S.pt];
+  const acts=m.actions.filter(a=>p && a.pointId===p.id);
+  const parts=m.participants.map(x=>`<option value="${esc(x.nom)}">`).join("");
+  return `<div class="clock glass">
+    <div><div class="lbl">Séance</div><div class="t" id="clk-s">00:00</div></div>
+    <div><div class="lbl">Point en cours</div><div class="t" id="clk-p" style="font-size:22px">0:00</div></div>
+    <div class="small muted">${m.heureDebut?"Ouverte à "+hFr(m.heureDebut):"Séance non ouverte"}${m.heureFin?" · Close à "+hFr(m.heureFin):""}</div>
+    <span class="sp" style="flex:1"></span>
+    <span id="rec-ind"></span>
+    <button class="btn ghost sm" data-act="rec" title="Enregistrer le son de la réunion">${IC.rec} ${S.rec?"Arrêter l'audio":"Audio"}</button>
+    ${S.running? `<button class="btn warn" data-act="pause">${IC.pause} Pause</button>` : `<button class="btn ok" data-act="start">${IC.play} ${m.heureDebut?"Reprendre":"Ouvrir la séance"}</button>`}
+    <button class="btn bad" data-act="close">${IC.stop} Clore</button>
+  </div>
+  <div class="live">
+    <div class="card glass agenda" style="padding:12px"><h2 style="padding:4px 6px 0">Ordre du jour</h2>
+      ${m.points.map((x,i)=>{ const r=x.duree? x.temps/(x.duree*60):0; const done=x.decisions.length||x.notes.trim(); return `<div class="a ${i===S.pt?"on":""} ${done&&i!==S.pt?"done":""}" data-pt="${i}"><span class="n">${i+1}</span><span style="font-weight:600;font-size:13.5px">${esc(x.titre)}</span><span class="tm" id="tm-${i}">${mmss(x.temps)}${x.duree?" / "+x.duree+"′":""}</span><span class="bar"><i id="bar-${i}" class="${r>1?"over":""}" style="width:${Math.min(100,r*100)}%"></i></span></div>`; }).join("")}
+      <div class="row" style="padding:8px 6px 2px"><button class="btn ghost sm" data-act="addpt">${IC.plus} Point</button><span class="sp"></span><button class="btn ghost sm" data-act="rawnotes">${IC.wand} Notes brutes</button></div>
+    </div>
+    <div>${p? `
+      <div class="quick glass"><span class="pill">${S.pt+1}</span><input id="quick" placeholder="Saisie rapide : note, d: décision, a: action @nom 15/12, v: 12/1/0" autocomplete="off"><button class="btn icon mic ${S.dict?"on":""}" data-act="dict" title="Dictée vocale">${IC.mic}</button></div>
+      <p class="hint"><code>d:</code> décision · <code>a:</code> action, <code>@nom</code> responsable, <code>15/12</code> échéance, <code>!</code> prioritaire · <code>v: pour/contre/abst.</code> vote sur la dernière décision · Entrée pour valider</p>
+      <div class="card glass" style="margin-bottom:14px"><h2><span class="pill">Point ${S.pt+1}</span> ${esc(p.titre)}<span class="sp"></span>${S.pt>0?`<button class="btn ghost sm icon" data-pt="${S.pt-1}" title="Point précédent">${IC.up}</button>`:""}${S.pt<m.points.length-1?`<button class="btn sm" data-pt="${S.pt+1}">Point suivant ${IC.down}</button>`:""}</h2>
+        <div class="fields" style="margin-bottom:10px"><label class="f">Rapporteur<input class="in" list="dl-part2" data-f="points.${S.pt}.rapporteur" value="${esc(p.rapporteur)}"></label></div>
+        <label class="f">Notes et échanges<textarea class="in" id="notes" data-f="points.${S.pt}.notes" style="min-height:170px" placeholder="Exposé, interventions, arguments. Une ligne commençant par un tiret devient une puce.">${esc(p.notes)}</textarea></label>
+        <div class="interim" id="interim"></div>
+        ${p.redaction?`<label class="f" style="margin-top:10px">Rédaction finale (utilisée dans le compte rendu à la place des notes)<textarea class="in" data-f="points.${S.pt}.redaction" style="min-height:120px">${esc(p.redaction)}</textarea></label>`:`<button class="btn ghost sm" data-act="redac" style="margin-top:4px">${IC.doc} Ajouter une rédaction finale</button>`}
+      </div>
+      <div class="card glass" style="margin-bottom:14px"><h2>${IC.gavel} Décisions <span class="pill ok">${p.decisions.length}</span><span class="sp"></span><button class="btn ok sm" data-act="adddec">${IC.plus} Décision</button></h2>
+        ${p.decisions.map((d,j)=>`<div class="dec"><span class="k">D${decNum(m,p.id,j)}</span><div style="display:grid;gap:8px"><textarea class="in" style="min-height:52px" data-f="points.${S.pt}.decisions.${j}.texte" placeholder="Énoncé de la décision">${esc(d.texte)}</textarea>
+        <div class="vote"><select class="in" style="width:auto" data-f="points.${S.pt}.decisions.${j}.mode" data-rerender="1"><option value="consensus" ${d.mode==="consensus"?"selected":""}>Par consensus</option><option value="unanimite" ${d.mode==="unanimite"?"selected":""}>À l'unanimité</option><option value="vote" ${d.mode==="vote"?"selected":""}>Par vote</option></select>
+        ${d.mode==="vote"?`<input class="in" type="number" min="0" data-num="1" data-f="points.${S.pt}.decisions.${j}.pour" value="${d.pour??""}" placeholder="Pour"><input class="in" type="number" min="0" data-num="1" data-f="points.${S.pt}.decisions.${j}.contre" value="${d.contre??""}" placeholder="Contre"><input class="in" type="number" min="0" data-num="1" data-f="points.${S.pt}.decisions.${j}.abst" value="${d.abst??""}" placeholder="Abst."><span class="small muted">Pour, contre, abstentions</span>`:""}
+        <span class="sp" style="flex:1"></span><button class="btn ghost sm icon" data-deldec="${j}" title="Supprimer">${IC.trash}</button></div></div></div>`).join("") || `<div class="muted small">Consignez ici chaque décision prise sur ce point.</div>`}
+      </div>
+      <div class="card glass"><h2>${IC.check} Actions <span class="pill warn">${acts.length}</span><span class="sp"></span><button class="btn warn sm" data-act="addact">${IC.plus} Action</button></h2>
+        ${acts.map(a=>actRow(a)).join("") || `<div class="muted small">Qui fait quoi, pour quand : chaque action reçoit un responsable et une échéance.</div>`}
+      </div>
+      <datalist id="dl-part2">${parts}</datalist>` : `<div class="card glass empty">Ajoutez un point à l'ordre du jour.</div>`}
+    </div>
+  </div>`;
+}
+function actRow(a, showM){
+  return `<div class="act ${a.statut==="fait"?"done":isLate(a)?"late":""}" data-aid="${a.id}">
+    <input class="in" data-af="texte" value="${esc(a.texte)}" placeholder="Action à mener">
+    <input class="in" list="dl-part2" data-af="resp" value="${esc(a.resp)}" placeholder="Responsable">
+    <input class="in" type="date" data-af="echeance" value="${esc(a.echeance)}" title="Échéance">
+    <select class="in" data-af="statut"><option value="afaire" ${a.statut==="afaire"?"selected":""}>À faire</option><option value="encours" ${a.statut==="encours"?"selected":""}>En cours</option><option value="fait" ${a.statut==="fait"?"selected":""}>Réalisée</option></select>
+    <button class="btn ghost sm icon" data-delact="${a.id}" title="Supprimer">${IC.trash}</button>
+    ${showM?`<div class="small muted" style="grid-column:1/-1;display:flex;gap:8px;align-items:center">${a.prio==="haute"?'<span class="pill warn">Prioritaire</span>':""}${isLate(a)?'<span class="pill bad">En retard</span>':""}<a data-open="${showM.id}" data-tab="live" style="cursor:pointer;color:var(--accent)">${esc(showM.titre)} du ${dShort(showM.date)}</a></div>`:(a.prio==="haute"?`<div style="grid-column:1/-1"><span class="pill warn">Prioritaire</span></div>`:"")}
+  </div>`;
+}
+function decNum(m,pid,j){ let n=0; for(const p of m.points){ if(p.id===pid) return n+j+1; n+=p.decisions.length; } return j+1; }
+
+function tCR(m){
+  const c=DB.settings.cr;
+  const F=[["pv","Procès-verbal","Style officiel, date en toutes lettres, quorum, signatures"],["detaille","Compte rendu détaillé","Synthèse, échanges point par point, décisions, actions"],["releve","Relevé de décisions","Décisions et actions seulement, une page"],["synthese","Note de synthèse","Résumé pour diffusion rapide"]];
+  return `<div class="cr-wrap">
+  <div class="cr-opts glass">
+    <div class="fmt">${F.map(([k,n,d])=>`<label><input type="radio" name="fmt" value="${k}" ${c.format===k?"checked":""}><div><b>${n}</b><span>${d}</span></div></label>`).join("")}</div>
+    <div style="display:grid;gap:8px">
+      ${[["synthese","Synthèse en tête"],["presences","Liste des présences"],["votes","Détail des votes"],["tableauActions","Tableau des actions"],["signatures","Signatures"],["polir","Mise en forme des phrases"],["pied","Pied de page"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-cr="${k}" ${c[k]?"checked":""}>${l}</label>`).join("")}
+    </div>
+    <label class="f">Synthèse rédigée (sinon générée)<textarea class="in" data-f="synthese" style="min-height:80px" placeholder="Laissez vide pour une synthèse automatique">${esc(m.synthese)}</textarea></label>
+    <label class="f">Points divers<textarea class="in" data-f="divers" style="min-height:60px">${esc(m.divers)}</textarea></label>
+    <div class="fields" style="grid-template-columns:1fr 1fr"><label class="f">Prochaine réunion<input class="in" type="date" data-f="prochaine.date" value="${esc(m.prochaine.date)}"></label><label class="f">Heure<input class="in" type="time" data-f="prochaine.heure" value="${esc(m.prochaine.heure)}"></label><label class="f wide">Lieu<input class="in" data-f="prochaine.lieu" value="${esc(m.prochaine.lieu)}"></label></div>
+    <hr class="s" style="margin:2px 0">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="btn" data-act="print">${IC.print} Imprimer, PDF</button>
+      <button class="btn" data-act="docx" style="--b:#2b579a">${IC.word} Word</button>
+      <button class="btn ghost" data-act="copytxt">${IC.copy} WhatsApp</button>
+      <button class="btn ghost" data-act="mail">${IC.mail} Courriel</button>
+      <button class="btn ghost" data-act="md">${IC.dl} Markdown</button>
+      <button class="btn ghost" data-act="claude" style="color:#c15f3c">${IC.spark} Avec Claude</button>
+    </div>
+  </div>
+  <div class="stage"><div class="paper" id="paper"></div></div></div>`;
+}
+
+/* ---------- Actions (vue globale) ---------- */
+function vActions(){
+  let L=[]; DB.meetings.forEach(m=>m.actions.forEach(a=>L.push({a,m})));
+  const resps=[...new Set(L.map(x=>x.a.resp).filter(Boolean))].sort();
+  if(S.aFiltre==="ouvertes") L=L.filter(x=>x.a.statut!=="fait"); else if(S.aFiltre==="retard") L=L.filter(x=>isLate(x.a)); else if(S.aFiltre==="faites") L=L.filter(x=>x.a.statut==="fait");
+  if(S.aResp) L=L.filter(x=>x.a.resp===S.aResp);
+  if(S.q) L=L.filter(x=>(x.a.texte+" "+x.a.resp+" "+x.m.titre).toLowerCase().includes(S.q.toLowerCase()));
+  L.sort((x,y)=>(x.a.echeance||"9999").localeCompare(y.a.echeance||"9999"));
+  return topbar("Suivi des actions") + `<div class="card glass"><div class="row" style="margin-bottom:12px">
+    <div class="tabs" style="background:var(--field)">${[["ouvertes","Ouvertes"],["retard","En retard"],["faites","Réalisées"],["toutes","Toutes"]].map(([k,l])=>`<button data-af2="${k}" class="${S.aFiltre===k?"on":""}">${l}</button>`).join("")}</div>
+    <select class="in" id="fresp" style="max-width:240px"><option value="">Tous les responsables</option>${resps.map(r=>`<option ${S.aResp===r?"selected":""}>${esc(r)}</option>`).join("")}</select><span class="sp"></span><span class="muted small">${plural(L.length,"action")}</span><button class="btn ghost sm" data-act="actcsv">${IC.dl} Excel (CSV)</button></div>
+    <datalist id="dl-part2">${resps.map(r=>`<option value="${esc(r)}">`).join("")}</datalist>
+    ${L.map(({a,m})=>actRow(a,m)).join("") || `<div class="empty">Rien à afficher pour ce filtre.</div>`}</div>`;
+}
+
+/* ---------- Paramètres ---------- */
+function vSettings(){
+  const s=DB.settings, a=s.aff, i=s.inst;
+  const HUES=[["Saphir",220],["Émeraude",158],["Améthyste",268],["Or",40],["Rubis",350],["Turquoise",188]];
+  return topbar("Paramètres") + `<div class="grid g2">
+  <div class="card glass"><h2>${IC.home} Institution</h2><div class="fields">
+    <label class="f wide">Nom (paroisse, hôpital, service)<input class="in" data-s="inst.nom" value="${esc(i.nom)}" placeholder="Ex. Hôpital Catholique Saint Joseph Moscati"></label>
+    <label class="f">Sous-titre<input class="in" data-s="inst.sous" value="${esc(i.sous)}" placeholder="Aumônerie, Conseil…"></label>
+    <label class="f">Diocèse<input class="in" data-s="inst.diocese" value="${esc(i.diocese)}"></label>
+    <label class="f">Ville<input class="in" data-s="inst.lieu" value="${esc(i.lieu)}"></label>
+    <label class="f">Adresse, contact<input class="in" data-s="inst.adresse" value="${esc(i.adresse)}" placeholder="BP, courriel"></label>
+    <label class="f">Couleur des documents<input class="in" type="color" data-s="inst.couleurDoc" value="${esc(i.couleurDoc)}" style="height:40px;padding:4px"></label>
+    <label class="f">Logo<div class="row">${i.logo?`<img src="${i.logo}" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff">`:""}<button class="btn ghost sm" data-act="logo">Choisir une image</button>${i.logo?`<button class="btn ghost sm" data-act="dellogo">Retirer</button>`:""}</div></label>
+  </div></div>
+
+  <div class="card glass"><h2>${IC.eye} Affichage</h2><div class="fields">
+    <label class="f">Thème<select class="in" data-s="aff.theme"><option value="auto" ${a.theme==="auto"?"selected":""}>Automatique</option><option value="clair" ${a.theme==="clair"?"selected":""}>Clair</option><option value="sombre" ${a.theme==="sombre"?"selected":""}>Sombre</option></select></label>
+    <label class="f">Décor<select class="in" data-s="aff.scene"><option value="orbes" ${a.scene==="orbes"?"selected":""}>Orbes et perspective</option><option value="aurore" ${a.scene==="aurore"?"selected":""}>Aurore</option><option value="uni" ${a.scene==="uni"?"selected":""}>Uni</option></select></label>
+    <label class="f wide">Couleur d'accent<div class="row">${HUES.map(([n,h])=>`<button class="btn sm" style="--b:hsl(${h} 78% 52%)" data-hue="${h}" title="${n}">${a.hue==h?"✓ ":""}${n}</button>`).join("")}</div><input type="range" min="0" max="359" data-s="aff.hue" data-num="1" value="${a.hue}" style="accent-color:var(--accent)"></label>
+    <label class="f">Transparence du verre : ${100-a.verre} %<input type="range" min="20" max="95" data-s="aff.verre" data-num="1" value="${a.verre}"></label>
+    <label class="f">Flou d'arrière-plan : ${a.flou} px<input type="range" min="0" max="40" data-s="aff.flou" data-num="1" value="${a.flou}"></label>
+    <label class="f">Taille du texte : ${a.taille} px<input type="range" min="13" max="19" data-s="aff.taille" data-num="1" value="${a.taille}"></label>
+    <label class="f">Intensité du relief 3D<input type="range" min="0.3" max="2.5" step="0.1" data-s="aff.reliefForce" data-num="1" value="${a.reliefForce}"></label>
+    <label class="chk"><input type="checkbox" data-s="aff.relief" ${a.relief?"checked":""}> Relief 3D</label>
+    <label class="chk"><input type="checkbox" data-s="aff.anim" ${a.anim?"checked":""}> Animations</label>
+  </div></div>
+
+  <div class="card glass"><h2>${IC.doc} Comptes rendus par défaut</h2><div class="fields">
+    <label class="f">Format<select class="in" data-s="cr.format"><option value="pv" ${s.cr.format==="pv"?"selected":""}>Procès-verbal</option><option value="detaille" ${s.cr.format==="detaille"?"selected":""}>Compte rendu détaillé</option><option value="releve" ${s.cr.format==="releve"?"selected":""}>Relevé de décisions</option><option value="synthese" ${s.cr.format==="synthese"?"selected":""}>Note de synthèse</option></select></label>
+  </div><p class="small muted">Les options cochées dans l'onglet Compte rendu sont gardées pour les réunions suivantes.</p></div>
+
+  <div class="card glass"><h2>${IC.gear} Sécurité et données</h2>
+    <div class="fields"><label class="f">Code d'ouverture (4 chiffres ou plus)<input class="in" id="pin1" type="password" inputmode="numeric" placeholder="${s.secu.pin?"Code défini, saisir pour changer":"Aucun code"}"></label>
+    <label class="f">Verrouillage après inactivité<select class="in" data-s="secu.delai" data-num="1">${[0,5,10,15,30].map(n=>`<option value="${n}" ${s.secu.delai==n?"selected":""}>${n?n+" minutes":"Jamais"}</option>`).join("")}</select></label></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" data-act="setpin">Enregistrer le code</button>${s.secu.pin?`<button class="btn ghost sm" data-act="delpin">Retirer le code</button>`:""}</div>
+    <hr class="s"><div class="row"><button class="btn ghost sm" data-act="export">${IC.dl} Sauvegarde complète</button><button class="btn ghost sm" data-act="import">${IC.ul} Restaurer ou fusionner</button><button class="btn ghost sm" data-act="reset">Réinitialiser l'affichage</button></div>
+    <p class="small muted">Les données restent dans ce navigateur, sur cet appareil. Faites une sauvegarde régulière sur clé USB ou envoyez le fichier par WhatsApp pour le fusionner sur un autre appareil.</p>
+  </div></div>`;
+}
+
+/* ---------- Aide ---------- */
+function vHelp(){
+  const H=[["h1","Prise en main"],["h2","Préparer la réunion"],["h3","Conduire la séance"],["h4","Saisie rapide"],["h5","Dictée et audio"],["h6","Rédiger le compte rendu"],["h7","Assistance de Claude"],["h8","Suivi des actions"],["h9","Sauvegarde et fusion"],["h10","Raccourcis clavier"],["h11","Questions fréquentes"],["h12","À propos"]];
+  return topbar("Guide d'utilisation") + `<div class="card glass help">
+  <div class="toc">${H.map(([k,l],i)=>`<a data-anchor="${k}">${i+1}. ${l}</a>`).join("")}</div>
+  <h3 id="h1">1. Prise en main</h3><p>Ouvrez <b>Paramètres</b> et saisissez le nom de l'institution, le diocèse, la ville et le logo : ces éléments forment l'en-tête de chaque document. Sur l'accueil, choisissez un modèle de réunion. Le travail se fait en trois onglets : Préparation, Séance, Compte rendu. Tout s'enregistre automatiquement.</p>
+  <p>Pour installer le logiciel : sur ordinateur, ouvrez le fichier dans Chrome ou Edge puis cliquez sur l'icône d'installation de la barre d'adresse ; sur téléphone, menu du navigateur, « Ajouter à l'écran d'accueil ».</p>
+  <h3 id="h2">2. Préparer la réunion</h3><ul><li>Renseignez date, lieu, présidence, secrétaire et quorum.</li><li>Ajoutez les participants un par un ou collez une liste (un nom par ligne, fonction après une virgule). Un clic sur un nom change son statut : Présent, Excusé, Absent, Invité. Le quorum se calcule seul.</li><li>Construisez l'ordre du jour : intitulé, rapporteur, durée prévue. Les flèches réordonnent les points.</li><li>Le bouton <b>Préparer la réunion suivante</b> recopie participants et réglages, et reprend les actions non réalisées dans un point de suivi.</li></ul>
+  <h3 id="h3">3. Conduire la séance</h3><p><b>Ouvrir la séance</b> note l'heure d'ouverture et lance les chronomètres. Chaque point affiche le temps passé face au temps prévu ; la barre devient rouge en cas de dépassement. Cliquez sur un point pour y passer. <b>Clore</b> note l'heure de clôture.</p><p>Pour chaque point : notes des échanges, décisions (consensus, unanimité ou vote chiffré), actions avec responsable, échéance et statut.</p>
+  <h3 id="h4">4. Saisie rapide</h3><p>Une seule ligne pour tout consigner sans quitter le clavier :</p><ul><li><code>Le trésorier présente le bilan</code> ajoute une note.</li><li><code>d: Le budget 2027 est adopté</code> ajoute une décision.</li><li><code>v: 12/1/2</code> enregistre le vote de la dernière décision (pour, contre, abstentions).</li><li><code>a: Envoyer les devis @Koffi 15/12 !</code> crée une action confiée à Koffi pour le 15 décembre, prioritaire.</li></ul>
+  <p>Le bouton <b>Notes brutes</b> accepte un texte entier, par exemple une transcription : chaque ligne qui commence par <code>#</code> ouvre un nouveau point, les autres suivent les règles ci-dessus.</p>
+  <h3 id="h5">5. Dictée et audio</h3><p>Le micro transcrit votre voix en français directement dans les notes du point en cours (Chrome et Edge, connexion Internet requise par le navigateur). Le bouton <b>Audio</b> enregistre le son de la réunion ; à l'arrêt, le fichier audio se télécharge sur l'appareil.</p>
+  <h3 id="h6">6. Rédiger le compte rendu</h3><p>Quatre formats sont prêts : <b>procès-verbal</b> (date et heures en toutes lettres, quorum, formule de clôture, signatures), <b>compte rendu détaillé</b>, <b>relevé de décisions</b> et <b>note de synthèse</b>. Les options règlent la synthèse, les présences, les votes, le tableau des actions et les signatures. La synthèse s'écrit seule à partir des données si vous la laissez vide.</p><p>Exports : impression ou PDF (choisir « Enregistrer au format PDF »), Word (.docx), texte formaté pour WhatsApp, courriel, Markdown.</p>
+  <h3 id="h7">7. Assistance de Claude</h3><p>Le bouton <b>Avec Claude</b> prépare une demande complète à copier dans Claude. Claude rédige une synthèse et une version soignée de chaque point, ou structure une transcription brute. Recollez sa réponse dans le second champ : le logiciel l'intègre au compte rendu. Aucune clé ni connexion n'est demandée au logiciel.</p>
+  <h3 id="h8">8. Suivi des actions</h3><p>L'écran <b>Actions</b> rassemble les actions de toutes les réunions, filtrées par statut ou par responsable, avec les retards en rouge. Modifiez le statut directement ; l'export CSV s'ouvre dans Excel.</p>
+  <h3 id="h9">9. Sauvegarde et fusion</h3><p><b>Sauvegarde complète</b> produit un fichier .crreunion. <b>Restaurer ou fusionner</b> l'intègre : les réunions nouvelles sont ajoutées, une réunion existante est remplacée seulement par une version plus récente. Un rapport indique le résultat.</p>
+  <h3 id="h10">10. Raccourcis clavier</h3><ul><li><code>Ctrl K</code> recherche</li><li><code>Ctrl S</code> enregistrer</li><li><code>Ctrl P</code> imprimer le compte rendu</li><li><code>Alt ↓</code> et <code>Alt ↑</code> point suivant ou précédent en séance</li><li><code>Échap</code> fermer une fenêtre</li></ul>
+  <h3 id="h11">11. Questions fréquentes</h3><ul><li><b>Où sont mes données ?</b> Dans le navigateur de cet appareil. Sauvegardez régulièrement.</li><li><b>Le logo n'apparaît pas dans Word.</b> Le logo figure à l'impression et en PDF ; l'export Word garde le texte et les tableaux.</li><li><b>Le micro reste inactif.</b> Autorisez le micro pour ce site dans le navigateur et vérifiez la connexion.</li><li><b>J'ai oublié le code.</b> Le code protège l'écran ; restaurez une sauvegarde dans un navigateur neuf.</li></ul>
+  <h3 id="h12">12. À propos</h3><p><b>Compte Rendu de Réunion</b>, version ${VERSION}.<br>Conception et maintenance : P. Bendé André<br>netweb@gmail.com</p>
+  </div>`;
+}
+
+/* ================= Construction du compte rendu ================= */
+/* Un document = suite de blocs, rendus ensuite en HTML, Word, Markdown ou texte. */
+function prose(text, polish){
+  const out=[]; let ul=null;
+  String(text||"").split(/\n/).forEach(l=>{
+    const t=l.trim(); if(!t){ ul=null; return; }
+    const b=t.match(/^[-•*–]\s*(.+)/);
+    if(b){ if(!ul){ ul={t:"ul",items:[]}; out.push(ul);} ul.items.push(polish?sentence(b[1]):b[1]); }
+    else { ul=null; out.push({t:"p", text: polish?sentence(t):t}); }
+  });
+  return out;
+}
+function voteText(d, presents){
+  if(d.mode==="unanimite") return `Adoptée à l'unanimité${presents?" des "+presents+" membres présents":""}.`;
+  if(d.mode==="vote" && (d.pour!=null||d.contre!=null)){
+    const p=+d.pour||0, c=+d.contre||0, a=+d.abst||0;
+    const res = p>c? "Adoptée" : "Rejetée";
+    if(c===0 && a===0 && p>0) return `Adoptée à l'unanimité des ${p} votants.`;
+    return `${res} par ${plural(p,"voix","voix")} pour, ${c} contre et ${plural(a,"abstention")}.`;
+  }
+  return "Retenue par consensus.";
+}
+function autoSynthese(m){
+  const q=quorumInfo(m); const decs=m.points.flatMap(p=>p.decisions.filter(d=>d.texte.trim()));
+  const dur = (m.heureDebut&&m.heureFin)? mins(m.heureFin)-mins(m.heureDebut):null;
+  const hp=m.actions.filter(a=>a.prio==="haute").length;
+  let s=`Réunion tenue le ${dLong(m.date)}${m.lieu?" "+aLieu(m.lieu):""}${dur>0?", pendant "+durFr(dur):""}, avec ${plural(q.pres,"membre présent","membres présents")}${q.tot?" sur "+q.tot:""}. `;
+  s+=`Au total, ${plural(m.points.length,"point a été traité","points ont été traités")}, ${plural(decs.length,"décision a été prise","décisions ont été prises")} et ${plural(m.actions.length,"action a été confiée","actions ont été confiées")}${hp?", dont "+hp+" prioritaire"+(hp>1?"s":""):""}.`;
+  return s;
+}
+function buildDoc(m){
+  const c=DB.settings.cr, fmt=c.format, P=c.polir; const q=quorumInfo(m); const B=[];
+  const tpl=TEMPLATES.find(t=>t.k===m.type);
+  const kind={pv:"Procès-verbal",detaille:"Compte rendu",releve:"Relevé de décisions",synthese:"Note de synthèse"}[fmt];
+  B.push({t:"title", text:kind});
+  B.push({t:"sub", text:`**${m.titre}**`});
+  B.push({t:"sub", text:`Séance du ${dLong(m.date)}${m.heureDebut?", "+hFr(m.heureDebut)+(m.heureFin?" à "+hFr(m.heureFin):""):""}`});
+  const decs=[]; m.points.forEach((p,i)=>p.decisions.forEach(d=>{ if(d.texte.trim()) decs.push({d,p,i,n:decs.length+1}); }));
+  const pres=m.participants.filter(p=>p.statut==="P"), exc=m.participants.filter(p=>p.statut==="E"), abs=m.participants.filter(p=>p.statut==="A"), inv=m.participants.filter(p=>p.statut==="I");
+  const nm=p=>p.nom+(p.fonction?", "+p.fonction:"");
+  const dur=(m.heureDebut&&m.heureFin)? mins(m.heureFin)-mins(m.heureDebut):null;
+  const modes={presentiel:"Présentiel",visio:"Visioconférence",mixte:"Présentiel et visioconférence"};
+
+  if(fmt!=="pv"){
+    const rows=[["Date",dLong(m.date)],["Horaires",m.heureDebut?hFr(m.heureDebut)+(m.heureFin?" à "+hFr(m.heureFin)+(dur>0?" ("+durFr(dur)+")":""):""):"",],["Lieu",m.lieu+(m.mode!=="presentiel"?" · "+modes[m.mode]:"")],["Présidence",m.president],["Secrétaire de séance",m.secretaire],["Convocation",m.convoquePar],["Participants",m.participants.length?`${plural(pres.length,"présent")}, ${plural(exc.length,"excusé")}, ${plural(abs.length,"absent")}${inv.length?", "+plural(inv.length,"invité"):""}`:""],["Quorum",q.req?(q.ok?`Atteint (${q.pres} sur ${q.tot}, ${q.req} requis)`:`${q.pres} présents pour ${q.req} requis`):""]].filter(r=>r[1]);
+    B.push({t:"meta", rows});
+  }
+  if(m.objet.trim() && fmt!=="releve" && fmt!=="pv"){ B.push({t:"h", text:"Objet"}); B.push(...prose(m.objet,P)); }
+  if(c.synthese && fmt!=="pv"){ B.push({t:"box", title:"Synthèse", blocks: prose(m.synthese.trim()||autoSynthese(m),false).concat(decs.length&&fmt!=="releve"?[{t:"p",text:"**Décisions clés :** "+decs.slice(0,4).map(x=>x.d.texte.trim().replace(/\.$/,"")).join(" ; ")+"."}]:[])}); }
+
+  if(fmt==="pv"){
+    let o=`L'an ${nbFr(pd(m.date)?.getFullYear()||0)}, ${dWords(m.date).replace(/ de l'an .*/,"")}${m.heureDebut?", à "+hWords(m.heureDebut):""}, ${tpl&&tpl.k!=="generique"?"les membres du "+tpl.n.toLowerCase():"les membres"} se sont réunis${m.lieu?" "+aLieu(m.lieu):""}${m.convoquePar?", sur convocation de "+m.convoquePar:""}${m.president?", sous la présidence de "+m.president:""}.`;
+    B.push({t:"p", text:o});
+    if(m.mode!=="presentiel") B.push({t:"p", text:`La séance se tient en mode ${modes[m.mode].toLowerCase()}.`});
+    if(m.secretaire) B.push({t:"p", text:`${m.secretaire} assure le secrétariat de séance.`});
+    if(m.objet.trim()) B.push({t:"p", text:`**Objet :** ${P?sentence(m.objet.trim()):m.objet.trim()}`});
+  }
+  if(c.presences && m.participants.length && fmt!=="synthese"){
+    B.push({t:"h", text:"Présences"});
+    if(fmt==="releve"){ B.push({t:"p", text:`**Présents :** ${pres.map(p=>p.nom).join(", ")||"aucun"}.${exc.length?" **Excusés :** "+exc.map(p=>p.nom).join(", ")+".":""}`}); }
+    else {
+      if(pres.length) B.push({t:"p", text:`**Présents (${pres.length}) :**`},{t:"ul", items:pres.map(nm)});
+      if(exc.length) B.push({t:"p", text:`**Excusés (${exc.length}) :** ${exc.map(nm).join(" ; ")}.`});
+      if(abs.length) B.push({t:"p", text:`**Absents (${abs.length}) :** ${abs.map(nm).join(" ; ")}.`});
+      if(inv.length) B.push({t:"p", text:`**Invités (${inv.length}) :** ${inv.map(nm).join(" ; ")}.`});
+    }
+    if(fmt==="pv" && q.req) B.push({t:"p", text: q.ok? `Le quorum requis de ${q.req} membres étant atteint avec ${q.pres} présents sur ${q.tot}, l'assemblée délibère valablement.` : `${q.pres} membres sont présents sur ${q.tot}, pour un quorum fixé à ${q.req} : les échanges ont valeur consultative.`});
+  }
+  if(fmt!=="releve" && fmt!=="synthese"){
+    B.push({t:"h", text:"Ordre du jour"});
+    B.push({t:"ol", items:m.points.map(p=>p.titre+(p.rapporteur?" ("+p.rapporteur+")":""))});
+    if(fmt==="pv" && m.heureDebut) B.push({t:"p", text:`La séance est ouverte à ${hFr(m.heureDebut)}${m.president?" par "+m.president:""}.`});
+  }
+
+  if(fmt==="pv"||fmt==="detaille"){
+    B.push({t:"h", text: fmt==="pv"?"Déroulement de la séance":"Déroulement et échanges"});
+    m.points.forEach((p,i)=>{
+      B.push({t:"h3", text:`${fmt==="pv"?"Point "+(i+1)+".":(i+1)+"."} ${p.titre}`});
+      if(p.rapporteur) B.push({t:"p", text:`*Rapporteur : ${p.rapporteur}*`});
+      const body=prose(p.redaction.trim()||p.notes,P); if(body.length) B.push(...body); else if(!p.decisions.length && fmt==="pv") B.push({t:"p", text:"*Point évoqué sans observation particulière.*"});
+      p.decisions.forEach(d=>{ if(!d.texte.trim()) return; const n=decs.find(x=>x.d===d).n; B.push({t:"dec", text:`**Décision n° ${n} :** ${sentence(d.texte)}${c.votes?" "+voteText(d,q.pres):""}`}); });
+      const A=m.actions.filter(a=>a.pointId===p.id && a.texte.trim());
+      if(A.length && fmt==="detaille") B.push({t:"ul", items:A.map(a=>`**Action :** ${sentence(a.texte).replace(/\.$/,"")}${a.resp?", **"+a.resp+"**":""}${a.echeance?", pour le "+dShort(a.echeance):""}.`)});
+    });
+  }
+  if(fmt==="releve"||fmt==="synthese"){
+    B.push({t:"h", text:"Décisions"});
+    if(decs.length) B.push({t:"table", head:["N°","Point","Décision"].concat(c.votes&&fmt==="releve"?["Vote"]:[]), rows:decs.map(x=>[String(x.n), (x.i+1)+". "+x.p.titre, sentence(x.d.texte)].concat(c.votes&&fmt==="releve"?[voteText(x.d,q.pres)]:[]))});
+    else B.push({t:"p", text:"*Séance consacrée aux échanges, sans décision formelle.*"});
+  }
+  const actsAll=m.actions.filter(a=>a.texte.trim());
+  if(c.tableauActions && actsAll.length){
+    B.push({t:"h", text:"Plan d'action"});
+    B.push({t:"table", head:["N°","Action","Responsable","Échéance","Statut"], rows:actsAll.map((a,i)=>[String(i+1), sentence(a.texte)+(a.prio==="haute"?" (prioritaire)":""), a.resp||"À désigner", a.echeance?dShort(a.echeance):"", {afaire:"À faire",encours:"En cours",fait:"Réalisée"}[a.statut]])});
+  }
+  if(m.divers.trim() && fmt!=="releve"){ B.push({t:"h", text:"Divers"}); B.push(...prose(m.divers,P)); }
+  if(m.prochaine.date){ B.push({t:"h", text:"Prochaine réunion"}); B.push({t:"p", text:`La prochaine réunion est fixée au **${dLong(m.prochaine.date)}**${m.prochaine.heure?" à "+hFr(m.prochaine.heure):""}${m.prochaine.lieu?", "+m.prochaine.lieu:""}.`}); }
+  if(fmt==="pv"){ B.push({t:"p", text:`L'ordre du jour étant épuisé, la séance est levée${m.heureFin?" à "+hWords(m.heureFin):""}${m.president?" par "+m.president:""}. De tout ce qui précède, le présent procès-verbal est dressé pour servir et valoir ce que de droit.`}); }
+  else if(fmt==="detaille" && m.heureFin){ B.push({t:"p", text:`La séance est levée à ${hFr(m.heureFin)}.`}); }
+  if(c.signatures && fmt!=="synthese"){ B.push({t:"sign", items:[["Le Président de séance", m.president],["Le Secrétaire de séance", m.secretaire]]}); }
+  return B;
+}
+
+/* --- Rendu HTML --- */
+function inl(s){ return esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*(.+?)\*/g,"<i>$1</i>"); }
+function docHTML(m){
+  const i=DB.settings.inst, c=DB.settings.cr; const B=buildDoc(m);
+  const head=`<div class="dh">${i.logo?`<img src="${i.logo}" alt="">`:"<span></span>"}<div class="c"><div class="i1">${esc(i.nom||"Nom de l'institution")}</div>${i.sous?`<div class="i2">${esc(i.sous)}</div>`:""}${i.diocese?`<div class="i2">${esc(i.diocese)}</div>`:""}${i.adresse?`<div class="i3">${esc(i.adresse)}</div>`:""}</div><span></span></div>
+  <div class="ref"><span>${m.reference?"Réf. "+esc(m.reference):""}</span>${m.confidentiel?'<span class="conf">CONFIDENTIEL</span>':"<span></span>"}<span>${esc((i.lieu?i.lieu+", le ":"Le ")+dShort(m.date))}</span></div>`;
+  const R=b=>{ switch(b.t){
+    case "title": return `<h1>${inl(b.text)}</h1>`;
+    case "sub": return `<p class="sub">${inl(b.text)}</p>`;
+    case "h": return `<h2>${inl(b.text)}</h2>`;
+    case "h3": return `<h3>${inl(b.text)}</h3>`;
+    case "p": return `<p>${inl(b.text)}</p>`;
+    case "dec": return `<div class="decn">${inl(b.text)}</div>`;
+    case "ul": return `<ul>${b.items.map(x=>`<li>${inl(x)}</li>`).join("")}</ul>`;
+    case "ol": return `<ol>${b.items.map(x=>`<li>${inl(x)}</li>`).join("")}</ol>`;
+    case "meta": return `<table class="meta">${b.rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${inl(r[1])}</td></tr>`).join("")}</table>`;
+    case "table": return `<table><thead><tr>${b.head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map(x=>`<td>${inl(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    case "box": return `<div class="box"><p><b>${esc(b.title)}</b></p>${b.blocks.map(R).join("")}</div>`;
+    case "sign": return `<div class="sign">${b.items.map(([l,n])=>`<div><b>${esc(l)}</b>${esc(n||"")}</div>`).join("")}</div>`;
+  } return ""; };
+  return `<div class="doc" style="--doc-c:${esc(i.couleurDoc)}">${head}${B.map(R).join("")}${c.pied?`<div class="foot">${esc(i.nom||"")}${i.nom?" · ":""}${esc(m.titre)} du ${dShort(m.date)} · Document établi le ${dShort(today())}</div>`:""}</div>`;
+}
+function drawReport(){ const m=cur(); const p=$("#paper"); if(m&&p) p.innerHTML=docHTML(m); }
+const drawSoon=debounce(drawReport,250);
+
+/* --- Texte (WhatsApp) et Markdown --- */
+function docText(m, md){
+  const B=buildDoc(m), i=DB.settings.inst; const L=[];
+  const f=s=> md? s : s.replace(/\*\*(.+?)\*\*/g,"*$1*").replace(/(^|[^*])\*([^*]+?)\*(?!\*)/g,"$1_$2_");
+  L.push(md? `**${i.nom||""}**` : `*${(i.nom||"").toUpperCase()}*`); if(m.confidentiel) L.push(md?"**CONFIDENTIEL**":"*CONFIDENTIEL*");
+  const R=b=>{ switch(b.t){
+    case "title": L.push("", md?"# "+b.text:"*"+b.text.toUpperCase()+"*"); break;
+    case "sub": L.push(md?"_"+b.text+"_":"_"+b.text+"_"); break;
+    case "h": L.push("", md?"## "+b.text:"*"+b.text.toUpperCase()+"*"); break;
+    case "h3": L.push("", md?"### "+b.text:"*"+b.text+"*"); break;
+    case "p": case "dec": L.push(f(b.text)); break;
+    case "ul": b.items.forEach(x=>L.push("• ".replace("•",md?"-":"•")+f(x))); break;
+    case "ol": b.items.forEach((x,k)=>L.push((k+1)+". "+f(x))); break;
+    case "meta": b.rows.forEach(r=>L.push(f(`**${r[0]} :** ${r[1]}`))); break;
+    case "table": if(md){ L.push("| "+b.head.join(" | ")+" |","|"+b.head.map(()=>"---").join("|")+"|"); b.rows.forEach(r=>L.push("| "+r.map(x=>x.replace(/\|/g,"/")).join(" | ")+" |")); } else b.rows.forEach(r=>L.push("▪️ "+r.slice(1).filter(Boolean).join(" · "))); break;
+    case "box": L.push("", md?"> **"+b.title+"**":"*"+b.title.toUpperCase()+"*"); b.blocks.forEach(x=>{ if(x.t==="p") L.push((md?"> ":"")+f(x.text)); }); break;
+    case "sign": L.push(""); b.items.forEach(([l,n])=>L.push(l+(n?" : "+n:""))); break;
+  }};
+  B.forEach(R); return L.join("\n").replace(/\n{3,}/g,"\n\n");
+}
+
+/* --- Word (.docx) sans bibliothèque --- */
+const CRC=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=CRC[(c^b[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zip(files){
+  const enc=new TextEncoder(), parts=[], central=[]; let off=0; const d=new Date();
+  const dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1)), dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate());
+  for(const [name,str] of files){
+    const nb=enc.encode(name), data=enc.encode(str), crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30)); h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true); h.setUint16(10,dt,true); h.setUint16(12,dd,true); h.setUint32(14,crc,true); h.setUint32(18,data.length,true); h.setUint32(22,data.length,true); h.setUint16(26,nb.length,true); h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer),nb,data);
+    const c=new DataView(new ArrayBuffer(46)); c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true); c.setUint16(12,dt,true); c.setUint16(14,dd,true); c.setUint32(16,crc,true); c.setUint32(20,data.length,true); c.setUint32(24,data.length,true); c.setUint16(28,nb.length,true); c.setUint32(42,off,true);
+    central.push(new Uint8Array(c.buffer),nb); off+=30+nb.length+data.length;
+  }
+  const cs=central.reduce((n,x)=>n+x.length,0); const e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cs,true); e.setUint32(16,off,true);
+  return new Blob([...parts,...central,new Uint8Array(e.buffer)],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+function docx(m){
+  const i=DB.settings.inst, col=(i.couleurDoc||"#1f3f7a").replace("#","");
+  const x=s=>String(s??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F  ​-‍﻿]/g,c=>c===" "||c===" "?" ":"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const runs=(s,o={})=>String(s||"").split(/(\*\*.+?\*\*|\*[^*]+?\*)/).filter(Boolean).map(t=>{ const b=/^\*\*.+\*\*$/.test(t), it=!b&&/^\*.+\*$/.test(t); const tx=b?t.slice(2,-2):it?t.slice(1,-1):t;
+    return `<w:r><w:rPr>${(b||o.b)?"<w:b/>":""}${(it||o.i)?"<w:i/>":""}${o.caps?"<w:caps/>":""}${o.c?`<w:color w:val="${o.c}"/>`:""}${o.sz?`<w:sz w:val="${o.sz}"/>`:""}</w:rPr><w:t xml:space="preserve">${x(tx)}</w:t></w:r>`; }).join("");
+  const P=(s,o={})=>`<w:p><w:pPr>${o.style?`<w:pStyle w:val="${o.style}"/>`:""}${o.keep?"<w:keepNext/>":""}${o.num?`<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${o.num}"/></w:numPr>`:""}${o.bd?`<w:pBdr><w:${o.bd} w:val="single" w:sz="${o.bdsz||8}" w:space="4" w:color="${o.bdc||col}"/></w:pBdr>`:""}${o.shd?`<w:shd w:val="clear" w:color="auto" w:fill="${o.shd}"/>`:""}<w:spacing w:before="${o.before??0}" w:after="${o.after??100}"/>${o.ind?`<w:ind w:left="${o.ind}"/>`:""}${o.jc?`<w:jc w:val="${o.jc}"/>`:""}</w:pPr>${runs(s,o)}</w:p>`;
+  const cell=(s,w,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.shd?`<w:shd w:val="clear" w:color="auto" w:fill="${o.shd}"/>`:""}</w:tcPr>${P(s,{after:0,b:o.b,c:o.c})}</w:tc>`;
+  const tbl=(head,rows,widths,borders=true)=>{ const bd=borders?`<w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} w:val="single" w:sz="4" w:color="B9C0CC"/>`).join("")}</w:tblBorders>`:`<w:tblBorders><w:insideH w:val="dotted" w:sz="4" w:color="C8CED8"/><w:bottom w:val="dotted" w:sz="4" w:color="C8CED8"/></w:tblBorders>`;
+    return `<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/>${bd}<w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${head?`<w:tr><w:trPr><w:tblHeader/></w:trPr>${head.map((h,k)=>cell(h,widths[k],{b:1,shd:"EEF2F8"})).join("")}</w:tr>`:""}${rows.map(r=>`<w:tr>${r.map((v,k)=>cell(v,widths[k],!head&&k===0?{c:"555555",b:1}:{})).join("")}</w:tr>`).join("")}</w:tbl>${P("",{after:60})}`; };
+  const B=buildDoc(m); let body="";
+  body+=P(i.nom||"",{jc:"center",b:1,sz:26,c:col,caps:1,after:0}); if(i.sous) body+=P(i.sous,{jc:"center",after:0,sz:20}); if(i.diocese) body+=P(i.diocese,{jc:"center",after:0,sz:20}); if(i.adresse) body+=P(i.adresse,{jc:"center",after:0,sz:18,c:"666666"});
+  body+=P("",{bd:"bottom",bdsz:12,after:120});
+  body+=P(`${m.reference?"Réf. "+m.reference+"      ":""}${(i.lieu?i.lieu+", le ":"Le ")+dShort(m.date)}`,{jc:"right",sz:19,c:"555555"});
+  if(m.confidentiel) body+=P("CONFIDENTIEL",{jc:"center",b:1,c:"B3261E",sz:20});
+  const W=(b)=>{ switch(b.t){
+    case "title": return P(b.text,{jc:"center",b:1,sz:30,caps:1,before:120,after:40});
+    case "sub": return P(b.text,{jc:"center",i:1,c:"444444",after:200});
+    case "h": return P(b.text,{b:1,c:col,caps:1,sz:24,before:240,after:80,bd:"bottom",bdsz:4,bdc:"D5DBE6",keep:1});
+    case "h3": return P(b.text,{b:1,before:160,after:60,keep:1});
+    case "p": return P(b.text,{jc:"both"});
+    case "dec": return P(b.text,{shd:"F3FAF6",bd:"left",bdsz:18,bdc:"1F9D63",ind:120,jc:"both"});
+    case "ul": return b.items.map(t=>P(t,{num:1,after:40})).join("");
+    case "ol": return b.items.map((t,k)=>P(`${k+1}. ${t}`,{ind:360,after:40})).join("");
+    case "meta": return tbl(null,b.rows,[3200,6438],false);
+    case "table": { const n=b.head.length; const w = n===5?[500,4300,1900,1300,1638]: n===4?[500,2600,4000,2538]: n===3?[600,3000,6038]:Array(n).fill(Math.floor(9638/n)); return tbl(b.head,b.rows,w); }
+    case "box": return P(b.title,{b:1,c:col,shd:"F5F8FD",bd:"left",bdsz:24,ind:120,after:0})+b.blocks.map(z=>P(z.text,{shd:"F5F8FD",bd:"left",bdsz:24,ind:120,jc:"both",after:0})).join("")+P("",{after:80});
+    case "sign": return P("",{before:400})+`<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4819"/><w:gridCol w:w="4819"/></w:tblGrid><w:tr>${b.items.map(([l,n])=>`<w:tc><w:tcPr><w:tcW w:w="4819" w:type="dxa"/></w:tcPr>${P(l,{jc:"center",b:1,after:1100})}${P(n||"",{jc:"center"})}</w:tc>`).join("")}</w:tr></w:tbl>`;
+  } return ""; };
+  body+=B.map(W).join("");
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Cambria" w:hAnsi="Cambria" w:cs="Cambria"/><w:sz w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>`;
+  const numbering=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="567" w:hanging="283"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
+  return zip([
+    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ["word/_rels/document.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>`],
+    ["word/document.xml",doc],["word/styles.xml",styles],["word/numbering.xml",numbering]
+  ]);
+}
+
+/* ================= Saisie rapide et analyse de notes ================= */
+function parseDate(s){
+  const r=s.match(/(?:^|\s)(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?(?=\s|$|[,.;!])/); if(!r) return [s,""];
+  let y=r[3]? (+r[3]<100?2000+ +r[3]:+r[3]) : new Date().getFullYear(); const d=+r[1], mo=+r[2]; if(mo<1||mo>12||d<1||d>31) return [s,""];
+  let iso=`${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`; if(!r[3] && iso<today()) iso=`${y+1}-${iso.slice(5)}`;
+  return [s.replace(r[0]," ").replace(/\s+(pour le|pour|avant le|d'ici le|le)\s*$/i,""), iso];
+}
+function matchPart(m,n){ const l=n.toLowerCase(); const p=m.participants.find(x=>x.nom.toLowerCase().split(/\s+/).some(w=>w===l)||x.nom.toLowerCase().includes(l)); return p?p.nom:n; }
+function quickAdd(m, p, raw){
+  let t=raw.trim(); if(!t) return null;
+  let r;
+  if((r=t.match(/^(?:d|déc|décision|decision)\s*[:>]\s*(.+)/i))){ p.decisions.push({id:uid(),texte:sentence(r[1]),mode:"consensus"}); return "Décision ajoutée"; }
+  if((r=t.match(/^(?:v|vote)\s*[:>]\s*(\d+)\s*[\/,\- ]\s*(\d+)\s*[\/,\- ]\s*(\d+)/i))){ const d=p.decisions[p.decisions.length-1]; if(!d) return "Ajoutez d'abord une décision"; Object.assign(d,{mode:"vote",pour:+r[1],contre:+r[2],abst:+r[3]}); return "Vote enregistré"; }
+  if((r=t.match(/^(?:a|act|action)\s*[:>]\s*(.+)/i))){
+    let s=r[1], prio="normale", resp=""; if(/(^|\s)!(\s|$)|!$/.test(s)){ prio="haute"; s=s.replace(/\s*!+\s*/g," "); }
+    const at=s.match(/@([\p{L}\-']+(?:\s+[\p{Lu}][\p{L}\-']+)?)/u); if(at){ resp=matchPart(m,at[1]); s=s.replace(at[0]," "); }
+    let ech; [s,ech]=parseDate(s);
+    m.actions.push({id:uid(),texte:sentence(s.replace(/\s+/g," ").trim()).replace(/\.$/,""),resp,echeance:ech,prio,statut:"afaire",pointId:p.id}); return "Action ajoutée";
+  }
+  t=t.replace(/^(?:n|note)\s*[:>]\s*/i,"");
+  p.notes = (p.notes.trim()? p.notes.replace(/\s+$/,"")+"\n":"") + t; return "Note ajoutée";
+}
+function parseRaw(m, text){
+  let p=m.points[S.pt]||null, n={pts:0,dec:0,act:0,notes:0};
+  text.split(/\n/).forEach(line=>{
+    const t=line.trim(); if(!t) return;
+    const h=t.match(/^(?:#+\s*|point\s+\d+\s*[:.\-]\s*)(.+)/i);
+    if(h){ const ex=m.points.find(x=>x.titre.toLowerCase()===h[1].trim().toLowerCase()); p = ex || (m.points.push({id:uid(),titre:cap(h[1].trim()),rapporteur:"",duree:10,temps:0,notes:"",redaction:"",decisions:[]}), n.pts++, m.points[m.points.length-1]); return; }
+    if(!p){ m.points.push({id:uid(),titre:"Échanges",rapporteur:"",duree:10,temps:0,notes:"",redaction:"",decisions:[]}); p=m.points[m.points.length-1]; n.pts++; }
+    const k=quickAdd(m,p,t); if(k==="Décision ajoutée") n.dec++; else if(k==="Action ajoutée") n.act++; else n.notes++;
+  });
+  return n;
+}
+
+/* ================= Assistance de Claude (copier-coller) ================= */
+function claudePrompt(m, mode){
+  const data={titre:m.titre,date:dLong(m.date),lieu:m.lieu,presidence:m.president,objet:m.objet,participants:m.participants.map(p=>({nom:p.nom,fonction:p.fonction,statut:{P:"présent",E:"excusé",A:"absent",I:"invité"}[p.statut]})),
+    points:m.points.map(p=>({id:p.id,titre:p.titre,rapporteur:p.rapporteur,notes:p.notes,decisions:p.decisions.map(d=>d.texte),actions:m.actions.filter(a=>a.pointId===p.id).map(a=>({texte:a.texte,responsable:a.resp,echeance:a.echeance}))})), divers:m.divers};
+  if(mode==="transcription") return `Tu es secrétaire de séance expérimenté. Voici la transcription brute d'une réunion intitulée « ${m.titre} » du ${dLong(m.date)}. Participants connus : ${m.participants.map(p=>p.nom).join(", ")||"non précisés"}.
+
+Structure cette réunion. Rédige en français soutenu, clair, à la voix active, sans tiret cadratin. Distingue faits, positions exprimées, décisions et actions. Attribue les interventions aux personnes quand la transcription le permet. Pour chaque point, rédige un compte rendu fidèle et dense de 5 à 15 lignes.
+
+Réponds uniquement par un objet JSON valide, sans texte autour, selon ce schéma :
+{"synthese":"5 à 8 phrases","points":[{"titre":"...","redaction":"paragraphes séparés par \\n","decisions":[{"texte":"...","mode":"consensus|unanimite|vote","pour":0,"contre":0,"abst":0}],"actions":[{"texte":"...","responsable":"...","echeance":"AAAA-MM-JJ ou vide","priorite":"normale|haute"}]}],"divers":"..."}
+
+TRANSCRIPTION :
+${m.notesBrutes||"(collez ici la transcription)"}`;
+  return `Tu es secrétaire de séance expérimenté. À partir des notes de réunion ci-dessous (format JSON), rédige le compte rendu définitif.
+
+Consignes : français soutenu, clair, à la voix active, phrases affirmatives, sans tiret cadratin ; reste fidèle aux notes, n'invente aucun fait, aucun chiffre, aucun nom ; restitue les positions exprimées et le cheminement vers chaque décision ; reformule les décisions en énoncés précis et exécutoires ; chaque point fait 4 à 12 lignes.
+
+Réponds uniquement par un objet JSON valide, sans texte autour, selon ce schéma :
+{"synthese":"5 à 8 phrases qui donnent l'essentiel","points":[{"id":"identique à l'entrée","redaction":"paragraphes séparés par \\n","decisions":["énoncé reformulé, même ordre"]}],"divers":"..."}
+
+NOTES :
+${JSON.stringify(data,null,1)}`;
+}
+function applyClaude(m, txt){
+  let s=txt.trim().replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,""); const a=s.indexOf("{"), b=s.lastIndexOf("}"); if(a<0||b<0) throw new Error("JSON introuvable");
+  const o=JSON.parse(s.slice(a,b+1)); let up=0, add=0;
+  if(o.synthese) m.synthese=String(o.synthese);
+  if(o.divers) m.divers=String(o.divers);
+  (o.points||[]).forEach(q=>{
+    let p = q.id && m.points.find(x=>x.id===q.id);
+    if(!p && q.titre) p = m.points.find(x=>x.titre.toLowerCase()===String(q.titre).toLowerCase());
+    if(!p){ p={id:uid(),titre:cap(q.titre||"Point"),rapporteur:"",duree:10,temps:0,notes:"",redaction:"",decisions:[]}; m.points.push(p); add++; } else up++;
+    if(q.redaction) p.redaction=String(q.redaction);
+    if(Array.isArray(q.decisions)) q.decisions.forEach((d,k)=>{ const t=typeof d==="string"?d:d.texte; if(!t) return; if(p.decisions[k] && typeof d==="string") p.decisions[k].texte=t; else if(!p.decisions[k]) p.decisions.push({id:uid(),texte:t,mode:d.mode||"consensus",pour:d.pour,contre:d.contre,abst:d.abst}); else Object.assign(p.decisions[k],{texte:t}); });
+    if(Array.isArray(q.actions)) q.actions.forEach(x=>{ if(x&&x.texte) m.actions.push({id:uid(),texte:x.texte,resp:x.responsable||"",echeance:/^\d{4}-\d\d-\d\d$/.test(x.echeance||"")?x.echeance:"",prio:x.priorite==="haute"?"haute":"normale",statut:"afaire",pointId:p.id}); });
+  });
+  return {up,add};
+}
+
+/* ================= Fenêtres ================= */
+function modal(html){ $("#modal-box").innerHTML=html; $("#modal").classList.add("open"); setTimeout(()=>{ const f=$("#modal-box [autofocus]"); if(f) f.focus(); },50); }
+function closeModal(){ $("#modal").classList.remove("open"); }
+$("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
+function toast(msg,kind){ const t=document.createElement("div"); t.className="toast glass"; if(kind==="bad") t.style.color="var(--bad)"; t.textContent=msg; $("#toasts").appendChild(t); setTimeout(()=>t.remove(),2600); }
+function confirmBox(msg, ok){ modal(`<h3>Confirmer</h3><p class="muted">${esc(msg)}</p><div class="row"><span class="sp"></span><button class="btn ghost" data-act="close-modal">Annuler</button><button class="btn bad" id="cfm-ok">Confirmer</button></div>`); $("#cfm-ok").onclick=()=>{ closeModal(); ok(); }; }
+
+/* ================= Chronomètres ================= */
+let tick=null;
+function updClock(){
+  const m=cur(); if(!m) return; const cs=$("#clk-s"); if(!cs) return;
+  let s=0; if(m.heureDebut){ const end=m.heureFin? mins(m.heureFin) : (new Date().getHours()*60+new Date().getMinutes()); s=Math.max(0,(end-mins(m.heureDebut))*60 + (m.heureFin?0:new Date().getSeconds())); if(m.date!==today()&&!m.heureFin) s=0; }
+  cs.textContent=mmss(s); const p=m.points[S.pt]; if(p){ $("#clk-p").textContent=mmss(p.temps); const el=$("#tm-"+S.pt); if(el) el.textContent=mmss(p.temps)+(p.duree?" / "+p.duree+"′":""); const b=$("#bar-"+S.pt); if(b&&p.duree){ const r=p.temps/(p.duree*60); b.style.width=Math.min(100,r*100)+"%"; b.classList.toggle("over",r>1); } }
+  const ri=$("#rec-ind"); if(ri) ri.innerHTML = S.rec? `<span class="rec"><span class="dot"></span>Audio ${mmss((Date.now()-S.recT)/1000)}</span>` : "";
+}
+function startTick(){ if(tick) return; tick=setInterval(()=>{ const m=cur(); if(S.running&&m&&m.points[S.pt]){ m.points[S.pt].temps=(m.points[S.pt].temps||0)+1; if(m.points[S.pt].temps%15===0) touch(m); } if(S.view==="edit"&&S.tab==="live") updClock(); },1000); }
+
+/* ================= Dictée et audio ================= */
+function startDictation(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR){ toast("Dictée indisponible dans ce navigateur : utilisez Chrome ou Edge.","bad"); return; }
+  const r=new SR(); r.lang="fr-FR"; r.continuous=true; r.interimResults=true;
+  r.onresult=e=>{ const m=cur(); const p=m&&m.points[S.pt]; if(!p) return; let interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){ const res=e.results[i]; if(res.isFinal){ const t=sentence(res[0].transcript.trim()); if(t){ p.notes=(p.notes.trim()?p.notes.replace(/\s+$/,"")+"\n":"")+t; const ta=$("#notes"); if(ta) ta.value=p.notes; touch(m);} } else interim+=res[0].transcript; }
+    const it=$("#interim"); if(it) it.textContent=interim; };
+  r.onend=()=>{ if(S.dict===r){ try{ r.start(); }catch(e){ S.dict=null; render(); } } };
+  r.onerror=e=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed"){ S.dict=null; toast("Accès au micro refusé.","bad"); render(); } };
+  try{ r.start(); S.dict=r; toast("Dictée active : parlez."); }catch(e){ toast("Démarrage de la dictée impossible.","bad"); }
+}
+function stopDictation(){ if(S.dict){ const r=S.dict; S.dict=null; try{ r.stop(); }catch(e){} } }
+async function toggleRec(){
+  if(S.rec){ S.rec.stop(); return; }
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:true}); const mr=new MediaRecorder(st); const ch=[];
+    mr.ondataavailable=e=>ch.push(e.data);
+    mr.onstop=()=>{ st.getTracks().forEach(t=>t.stop()); const m=cur(); download(`audio-${slug(m?m.titre:"reunion")}-${m?m.date:today()}.webm`, new Blob(ch,{type:mr.mimeType||"audio/webm"})); S.rec=null; toast("Audio enregistré dans les téléchargements."); if(S.view==="edit") render(); };
+    mr.start(1000); S.rec=mr; S.recT=Date.now(); render();
+  }catch(e){ toast("Micro indisponible ou refusé.","bad"); }
+}
+
+/* ================= Événements ================= */
+function setPath(o,path,v){ const k=path.split("."); let x=o; for(let i=0;i<k.length-1;i++) x=x[k[i]]; x[k[k.length-1]]=v; }
+function getPath(o,path){ return path.split(".").reduce((x,k)=>x?.[k],o); }
+
+document.addEventListener("input", e=>{
+  const el=e.target;
+  if(el.id==="gsearch"){ S.q=el.value; if(S.view!=="list"&&S.view!=="actions"){ S.view="list"; render(); const g=$("#gsearch"); g.focus(); g.setSelectionRange(g.value.length,g.value.length); } else { const pos=el.selectionStart; render(); const g=$("#gsearch"); g.focus(); g.setSelectionRange(pos,pos);} return; }
+  const m=cur();
+  if(el.dataset.f && m){ let v = el.type==="checkbox"? el.checked : el.dataset.num? (el.value===""?null:+el.value) : el.value; setPath(m, el.dataset.f, v); touch(m);
+    if(S.tab==="cr") drawSoon();
+    if(el.dataset.rerender) { const y=scrollY; render(); scrollTo(0,y); }
+    return; }
+  if(el.dataset.af){ const row=el.closest("[data-aid]"); const {a,m:mm}=findAct(row.dataset.aid); if(a){ a[el.dataset.af]=el.value; touch(mm); if(el.dataset.af==="statut"||el.dataset.af==="echeance"){ row.classList.toggle("done",a.statut==="fait"); row.classList.toggle("late",isLate(a)); renderNav(); } } return; }
+  if(el.dataset.s){ let v= el.type==="checkbox"? el.checked : el.dataset.num? +el.value : el.value; setPath(DB.settings, el.dataset.s, v); saveSoon(); applyDisplay();
+    if(el.type==="range"){ const lab=el.closest("label"); if(lab && lab.firstChild.nodeType===3) lab.firstChild.textContent = lab.firstChild.textContent.replace(/[\d.]+(?= ?(px|%))/, el.dataset.s==="aff.verre"? 100-v : v); }
+    else if(el.tagName==="SELECT"||el.type==="checkbox"){ const y=scrollY; render(); scrollTo(0,y); }
+    return; }
+  if(el.dataset.cr!==undefined){ DB.settings.cr[el.dataset.cr]=el.checked; saveSoon(); drawReport(); return; }
+  if(el.name==="fmt"){ DB.settings.cr.format=el.value; saveSoon(); drawReport(); return; }
+  if(el.id==="ftype"){ S.filtre=el.value; render(); return; }
+  if(el.id==="fresp"){ S.aResp=el.value; render(); return; }
+});
+
+function findAct(id){ for(const m of DB.meetings){ const a=m.actions.find(x=>x.id===id); if(a) return {a,m}; } return {}; }
+
+document.addEventListener("keydown", e=>{
+  if(e.target.id==="quick" && e.key==="Enter"){ e.preventDefault(); const m=cur(), p=m.points[S.pt]; const r=quickAdd(m,p,e.target.value); if(r){ touch(m); const y=scrollY; render(); scrollTo(0,y); $("#quick").focus(); toast(r); } return; }
+  if(e.target.id==="np-nom" && e.key==="Enter"){ e.preventDefault(); addPart(); return; }
+  if(e.target.id==="np-fn" && e.key==="Enter"){ e.preventDefault(); addPart(); return; }
+  if(e.key==="Escape"){ closeModal(); }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="k"){ e.preventDefault(); const g=$("#gsearch"); if(g) g.focus(); else { go("list"); $("#gsearch").focus(); } }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="s"){ e.preventDefault(); save(); toast("Enregistré"); }
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="p" && S.view==="edit"){ e.preventDefault(); doPrint(); }
+  if(e.altKey && S.view==="edit" && S.tab==="live" && (e.key==="ArrowDown"||e.key==="ArrowUp")){ e.preventDefault(); const m=cur(); S.pt=Math.max(0,Math.min(m.points.length-1,S.pt+(e.key==="ArrowDown"?1:-1))); render(); }
+});
+
+function addPart(){ const m=cur(); const n=$("#np-nom").value.trim(); if(!n) return; m.participants.push({id:uid(),nom:n,fonction:$("#np-fn").value.trim(),statut:"P"}); touch(m); render(); $("#np-nom").focus(); }
+function doPrint(){ const m=cur(); if(!m) return; $("#print-root").innerHTML=`<div class="paper">${docHTML(m)}</div>`; const t=document.title; document.title=slug(m.titre)+"-"+m.date; setTimeout(()=>{ window.print(); document.title=t; },60); }
+
+document.addEventListener("click", async e=>{
+  const t=e.target.closest("[data-go],[data-open],[data-new],[data-tab],[data-act],[data-cycle],[data-delpart],[data-delpt],[data-mvpt],[data-pt],[data-deldec],[data-delact],[data-hue],[data-af2],[data-anchor]");
+  if(!t) return;
+  if(t.dataset.delpart){ e.stopPropagation(); const m=cur(); m.participants=m.participants.filter(p=>p.id!==t.dataset.delpart); touch(m); render(); return; }
+  if(t.dataset.go){ go(t.dataset.go); return; }
+  if(t.dataset.open){ S.cur=t.dataset.open; S.pt=0; S.running=false; go("edit",{tab:t.dataset.tab||"prep"}); return; }
+  if(t.dataset.new){ const m=newMeeting(t.dataset.new); DB.meetings.push(m); save(); S.cur=m.id; S.pt=0; S.running=false; go("edit",{tab:"prep"}); closeModal(); return; }
+  if(t.dataset.anchor){ document.getElementById(t.dataset.anchor).scrollIntoView({behavior:"smooth"}); return; }
+  if(t.dataset.af2){ S.aFiltre=t.dataset.af2; render(); return; }
+  if(t.dataset.hue){ DB.settings.aff.hue=+t.dataset.hue; save(); applyDisplay(); render(); return; }
+  const m=cur();
+  if(t.dataset.tab && S.view==="edit"){ stopDictation(); S.tab=t.dataset.tab; render(); window.scrollTo({top:0}); return; }
+  if(t.dataset.cycle){ const p=m.participants.find(x=>x.id===t.dataset.cycle); const o=["P","E","A","I"]; p.statut=o[(o.indexOf(p.statut)+1)%4]; touch(m); const y=scrollY; render(); scrollTo(0,y); return; }
+  if(t.dataset.delpt){ const i=+t.dataset.delpt; const p=m.points[i]; confirmBox(`Supprimer le point « ${p.titre} », ses notes et ses décisions ?`,()=>{ m.points.splice(i,1); m.actions=m.actions.filter(a=>a.pointId!==p.id); touch(m); render(); }); return; }
+  if(t.dataset.mvpt){ const [i,d]=t.dataset.mvpt.split(":").map(Number); const j=i+d; if(j<0||j>=m.points.length) return; [m.points[i],m.points[j]]=[m.points[j],m.points[i]]; touch(m); const y=scrollY; render(); scrollTo(0,y); return; }
+  if(t.dataset.pt!==undefined && S.view==="edit"){ S.pt=+t.dataset.pt; stopDictation(); const y=scrollY; render(); scrollTo(0,Math.min(y,300)); return; }
+  if(t.dataset.deldec){ m.points[S.pt].decisions.splice(+t.dataset.deldec,1); touch(m); render(); return; }
+  if(t.dataset.delact){ const {a,m:mm}=findAct(t.dataset.delact); mm.actions=mm.actions.filter(x=>x!==a); touch(mm); const y=scrollY; render(); scrollTo(0,y); return; }
+  const act=t.dataset.act; if(!act) return;
+  switch(act){
+    case "close-modal": closeModal(); break;
+    case "demo": { const d=demoMeeting(); DB.meetings.push(d); save(); S.cur=d.id; S.pt=0; go("edit",{tab:"cr"}); toast("Exemple chargé : supprimez-le quand vous voulez."); break; }
+    case "newpick": modal(`<h3>Nouvelle réunion</h3><p class="muted small">Choisissez un modèle ; tout reste modifiable.</p><div class="grid g2">${TEMPLATES.map(t=>`<button class="tpl" data-new="${t.k}"><i>${t.i}</i><b>${t.n}</b><span>${t.d}</span></button>`).join("")}</div>`); break;
+    case "addpart": addPart(); break;
+    case "bulkpart": modal(`<h3>Coller une liste de participants</h3><p class="muted small">Un participant par ligne. La fonction suit une virgule ou un tiret : <code>Jean Kouassi, trésorier</code></p><textarea class="in" id="bulk" style="min-height:200px" autofocus></textarea><div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" data-act="close-modal">Annuler</button><button class="btn" data-act="bulkok">Ajouter</button></div>`); break;
+    case "bulkok": { let n=0; $("#bulk").value.split(/\n/).forEach(l=>{ const [nom,...f]=l.split(/\s*[,;\t]\s*|\s+-\s+/); if(nom&&nom.trim()){ m.participants.push({id:uid(),nom:nom.trim(),fonction:f.join(", ").trim(),statut:"P"}); n++; } }); touch(m); closeModal(); render(); toast(plural(n,"participant ajouté","participants ajoutés")); break; }
+    case "addpt": m.points.push({id:uid(),titre:"Nouveau point",rapporteur:"",duree:10,temps:0,notes:"",redaction:"",decisions:[]}); touch(m); if(S.tab==="live") S.pt=m.points.length-1; render(); break;
+    case "start": if(!m.heureDebut){ m.heureDebut=nowHM(); if(m.date!==today()) m.date=today(); } m.heureFin=""; S.running=true; startTick(); touch(m); render(); toast("Séance ouverte à "+hFr(m.heureDebut)); break;
+    case "pause": S.running=false; touch(m); render(); break;
+    case "close": confirmBox("Clore la séance maintenant ? L'heure de clôture sera notée.",()=>{ S.running=false; m.heureFin=nowHM(); if(!m.heureDebut) m.heureDebut=m.heureFin; stopDictation(); touch(m); S.tab="cr"; render(); toast("Séance close à "+hFr(m.heureFin)+". Le compte rendu est prêt."); }); break;
+    case "adddec": m.points[S.pt].decisions.push({id:uid(),texte:"",mode:"consensus"}); touch(m); render(); { const ts=$$(".dec textarea"); if(ts.length) ts[ts.length-1].focus(); } break;
+    case "addact": m.actions.push({id:uid(),texte:"",resp:"",echeance:"",prio:"normale",statut:"afaire",pointId:m.points[S.pt].id}); touch(m); render(); { const ts=$$(".act input[data-af=texte]"); if(ts.length) ts[ts.length-1].focus(); } break;
+    case "redac": { const p=m.points[S.pt]; p.redaction=p.notes||" "; touch(m); render(); break; }
+    case "dict": if(S.dict){ stopDictation(); render(); } else { startDictation(); render(); } break;
+    case "rec": toggleRec(); break;
+    case "rawclaude2": if(!m.notesBrutes.trim()){ openRaw(m); toast("Collez d'abord la transcription, puis « Faire structurer par Claude »."); } else openClaude("transcription"); break;
+    case "rawnotes": openRaw(m); break;
+    case "rawok": { m.notesBrutes=$("#raw").value; const n=parseRaw(m,m.notesBrutes); touch(m); closeModal(); render(); toast(`${n.pts} points, ${n.dec} décisions, ${n.act} actions, ${n.notes} notes`); break; }
+    case "rawclaude": m.notesBrutes=$("#raw").value; touch(m); openClaude("transcription"); break;
+    case "claude": openClaude("redaction"); break;
+    case "copyprompt": { const v=$("#cl-prompt").value; try{ await navigator.clipboard.writeText(v); toast("Demande copiée : collez-la dans Claude."); }catch(_){ $("#cl-prompt").select(); document.execCommand("copy"); toast("Demande copiée."); } break; }
+    case "applyclaude": try{ const r=applyClaude(m,$("#cl-resp").value); touch(m); closeModal(); render(); toast(`Réponse intégrée : ${r.up} points mis à jour, ${r.add} ajoutés.`); }catch(err){ toast("Réponse illisible : collez uniquement le JSON rendu par Claude.","bad"); } break;
+    case "print": doPrint(); break;
+    case "docx": download(`${slug(m.titre)}-${m.date}.docx`, docx(m)); toast("Document Word téléchargé."); break;
+    case "md": download(`${slug(m.titre)}-${m.date}.md`, docText(m,true), "text/markdown"); break;
+    case "copytxt": { const tx=docText(m,false); try{ await navigator.clipboard.writeText(tx); toast("Texte copié : collez-le dans WhatsApp."); }catch(_){ modal(`<h3>Texte pour WhatsApp</h3><textarea class="in" style="min-height:300px">${esc(tx)}</textarea>`); } break; }
+    case "mail": { const em=m.participants.map(p=>p.email).filter(Boolean).join(","); const body=docText(m,false).replace(/\*/g,"").replace(/_/g,""); location.href=`mailto:${em}?subject=${encodeURIComponent(m.titre+" du "+dShort(m.date))}&body=${encodeURIComponent(body.slice(0,1800))}`; break; }
+    case "dupnext": { const n=newMeeting(m.type,m); DB.meetings.push(n); save(); S.cur=n.id; S.pt=0; S.running=false; go("edit",{tab:"prep"}); toast("Réunion suivante préparée avec les actions en cours."); break; }
+    case "delmeeting": confirmBox(`Supprimer définitivement « ${m.titre} » du ${dShort(m.date)} ?`,()=>{ DB.meetings=DB.meetings.filter(x=>x.id!==m.id); save(); S.cur=null; go("list"); toast("Réunion supprimée."); }); break;
+    case "export": { const d=new Date(); download(`sauvegarde-comptes-rendus-${today()}-${String(d.getHours()).padStart(2,"0")}${String(d.getMinutes()).padStart(2,"0")}.crreunion`, JSON.stringify({app:"crreunion",version:VERSION,exporte:d.toISOString(),meetings:DB.meetings,settings:{...DB.settings,secu:{pin:"",delai:DB.settings.secu.delai}}},null,1),"application/json"); toast("Sauvegarde téléchargée."); break; }
+    case "import": pickFile(".crreunion,.json", async f=>{ try{ const o=JSON.parse(await f.text()); if(!Array.isArray(o.meetings)) throw 0; let a=0,u=0,ig=0; o.meetings.forEach(x=>{ const i=DB.meetings.findIndex(y=>y.id===x.id); if(i<0){ DB.meetings.push(x); a++; } else if((x.modifieLe||"")>(DB.meetings[i].modifieLe||"")){ DB.meetings[i]=x; u++; } else ig++; }); if(!DB.settings.inst.nom && o.settings?.inst) DB.settings.inst=o.settings.inst; save(); render(); modal(`<h3>Fusion terminée</h3><p>${plural(a,"réunion ajoutée","réunions ajoutées")}<br>${plural(u,"réunion mise à jour","réunions mises à jour")}<br>${plural(ig,"réunion déjà à jour","réunions déjà à jour")}</p><div class="row"><span class="sp"></span><button class="btn" data-act="close-modal">Fermer</button></div>`); }catch(_){ toast("Fichier de sauvegarde illisible.","bad"); } }); break;
+    case "actcsv": { const rows=[["Réunion","Date","Action","Responsable","Échéance","Priorité","Statut"]]; DB.meetings.forEach(mm=>mm.actions.forEach(a=>rows.push([mm.titre,dShort(mm.date),a.texte,a.resp,dShort(a.echeance),a.prio,{afaire:"À faire",encours:"En cours",fait:"Réalisée"}[a.statut]]))); download(`actions-${today()}.csv`,"﻿"+rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n"),"text/csv"); break; }
+    case "logo": pickFile("image/*", f=>{ const r=new FileReader(); r.onload=()=>{ const img=new Image(); img.onload=()=>{ const c=document.createElement("canvas"); const k=Math.min(1,240/Math.max(img.width,img.height)); c.width=img.width*k; c.height=img.height*k; c.getContext("2d").drawImage(img,0,0,c.width,c.height); DB.settings.inst.logo=c.toDataURL("image/png"); save(); render(); }; img.src=r.result; }; r.readAsDataURL(f); }); break;
+    case "dellogo": DB.settings.inst.logo=""; save(); render(); break;
+    case "setpin": { const v=$("#pin1").value.trim(); if(v.length<4){ toast("Le code compte au moins 4 caractères.","bad"); break; } DB.settings.secu.pin=await sha(v); save(); render(); toast("Code enregistré."); break; }
+    case "delpin": DB.settings.secu.pin=""; save(); render(); toast("Code retiré."); break;
+    case "reset": DB.settings.aff=structuredClone(DEF_SETTINGS.aff); save(); applyDisplay(); render(); break;
+  }
+});
+function pickFile(accept, cb){ const i=document.createElement("input"); i.type="file"; i.accept=accept; i.onchange=()=>{ if(i.files[0]) cb(i.files[0]); }; i.click(); }
+function openRaw(m){ modal(`<h3>Notes brutes ou transcription</h3><p class="muted small">Collez un texte entier. <code># Titre</code> ouvre un point, <code>d:</code> une décision, <code>a:</code> une action. Les autres lignes deviennent des notes du point en cours.</p><textarea class="in" id="raw" style="min-height:240px" autofocus>${esc(m.notesBrutes)}</textarea><div class="row" style="margin-top:12px"><button class="btn ghost" data-act="rawclaude">${IC.spark} Faire structurer par Claude</button><span class="sp"></span><button class="btn ghost" data-act="close-modal">Fermer</button><button class="btn" data-act="rawok">${IC.wand} Analyser</button></div>`); }
+function openClaude(mode){
+  const m=cur();
+  modal(`<h3>${IC.spark.replace("<svg","<svg style='width:18px;height:18px;vertical-align:-3px;color:#c15f3c'")} Rédaction avec Claude</h3>
+  <p class="muted small">1. Copiez la demande et collez-la dans Claude (claude.ai ou l'application). 2. Copiez la réponse de Claude et collez-la dans le second champ. 3. Intégrez.</p>
+  <div class="row" style="margin-bottom:8px"><button class="btn ${mode==="redaction"?"":"ghost"} sm" data-act="claude">Rédiger à partir des notes</button><button class="btn ${mode==="transcription"?"":"ghost"} sm" data-act="rawclaude2">Structurer une transcription</button></div>
+  <textarea class="in" id="cl-prompt" style="min-height:150px;font-size:12px" readonly>${esc(claudePrompt(m,mode))}</textarea>
+  <div class="row" style="margin:8px 0 14px"><button class="btn" data-act="copyprompt">${IC.copy} Copier la demande</button></div>
+  <label class="f">Réponse de Claude<textarea class="in" id="cl-resp" style="min-height:130px;font-size:12px" placeholder='{"synthese": "...", "points": [...]}'></textarea></label>
+  <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" data-act="close-modal">Fermer</button><button class="btn ok" data-act="applyclaude">Intégrer la réponse</button></div>`);
+}
+
+/* ================= Exemple ================= */
+function demoMeeting(){
+  const m=newMeeting("cpp"); const d=new Date(); d.setDate(d.getDate()-2); m.date=d.toISOString().slice(0,10);
+  Object.assign(m,{titre:"Conseil pastoral paroissial",reference:"CPP/2026/06",heureDebut:"09:15",heureFin:"11:40",lieu:"Salle Saint Augustin",president:"P. Jean-Marie Konan, curé",secretaire:"Mme Adjoua Yao",convoquePar:"le Curé de la paroisse",objet:"Évaluer le temps de l'Avent et arrêter le programme pastoral du premier trimestre 2027."});
+  const N=[["P. Jean-Marie Konan","curé","P"],["P. Serge Kouadio","vicaire","P"],["Mme Adjoua Yao","secrétaire","P"],["M. Paul N'Guessan","trésorier","P"],["Sr Marie-Claire Ahoua","religieuse","P"],["M. Didier Koffi","responsable des CEB","P"],["Mme Odile Brou","catéchèse","P"],["M. Eric Tanoh","jeunesse","E"],["Mme Rose Kra","Légion de Marie","P"],["M. Fulgence Assi","chorale","A"],["M. Gilles Ouattara","invité, architecte","I"]];
+  m.participants=N.map(([nom,fonction,statut])=>({id:uid(),nom,fonction,statut}));
+  const pp=m.points;
+  pp[0].notes="Le curé ouvre la séance par la lecture de Luc 10, 1-9 et une prière pour la mission.";
+  pp[1].notes="L'ordre du jour est adopté sans modification.";
+  pp[2].notes="Le procès-verbal du 28 septembre est lu par la secrétaire.\nM. N'Guessan demande la correction du montant de la quête de la fête paroissiale.";
+  pp[2].decisions=[{id:uid(),texte:"Le procès-verbal du 28 septembre est adopté avec la correction demandée",mode:"unanimite"}];
+  pp[3].notes="Le vicaire présente le bilan du temps de l'Avent : 14 CEB ont tenu leurs rencontres hebdomadaires, la retraite paroissiale a réuni 320 fidèles.\n- Forte participation des jeunes à la veillée de prière\n- Retard dans la remise des cahiers de catéchèse\n- Besoin de lecteurs formés pour les messes de semaine\nSr Marie-Claire propose une session de formation liturgique pour les lecteurs.";
+  pp[3].decisions=[{id:uid(),texte:"Une formation des lecteurs est organisée en janvier, animée par la communauté des religieuses",mode:"vote",pour:8,contre:0,abst:1}];
+  pp[4].rapporteur="P. Serge Kouadio";
+  pp[4].notes="Le programme du premier trimestre est examiné : Semaine de prière pour l'unité des chrétiens, journée mondiale du malade le 11 février, entrée en Carême.\nM. Ouattara présente le devis de réfection du toit de la chapelle Saint Joseph : 4 800 000 FCFA.\nLe trésorier rappelle le solde disponible et suggère un appel à contribution des CEB.";
+  pp[4].decisions=[{id:uid(),texte:"La journée mondiale du malade est célébrée à l'Hôpital Saint Joseph Moscati avec onction des malades",mode:"consensus"},{id:uid(),texte:"Les travaux de la chapelle Saint Joseph sont lancés après réunion de 50 % du financement",mode:"vote",pour:7,contre:1,abst:1}];
+  pp[5].notes="Les CEB du quartier Habitat demandent un meilleur éclairage de la cour pour les rencontres du soir.";
+  pp[6].notes="Rappel de la collecte de vivres pour la Noël des malades.";
+  pp[7].notes="Le curé clôt la séance par la prière du Notre Père et la bénédiction.";
+  const add=(i,texte,resp,j,prio,statut)=>{ const e=new Date(); e.setDate(e.getDate()+j); m.actions.push({id:uid(),texte,resp,echeance:e.toISOString().slice(0,10),prio,statut,pointId:pp[i].id}); };
+  add(3,"Établir le programme de la formation des lecteurs","Sr Marie-Claire Ahoua",20,"normale","afaire");
+  add(3,"Récupérer les cahiers de catéchèse en retard","Mme Odile Brou",-1,"haute","encours");
+  add(4,"Lancer l'appel à contribution des CEB pour la chapelle","M. Didier Koffi",14,"haute","afaire");
+  add(4,"Coordonner la journée du malade avec l'aumônerie de l'hôpital","P. Serge Kouadio",45,"normale","afaire");
+  add(5,"Demander un devis d'éclairage de la cour","M. Paul N'Guessan",10,"normale","afaire");
+  m.divers="Rappel de la collecte de vivres pour la Noël des malades, à déposer au secrétariat avant le 20 décembre.";
+  m.prochaine={date:(()=>{const e=new Date(); e.setDate(e.getDate()+60); return e.toISOString().slice(0,10);})(),heure:"09:00",lieu:"Salle Saint Augustin"};
+  m.statut="valide"; return m;
+}
+
+/* ================= Verrouillage ================= */
+let lastAct=Date.now();
+["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>lastAct=Date.now(),{passive:true}));
+function lock(){ if(!DB.settings.secu.pin) return; $("#lock").classList.add("open"); const i=$("#lock-in"); i.value=""; setTimeout(()=>i.focus(),50); }
+$("#lock-in").addEventListener("input", async e=>{ const v=e.target.value; if(v.length>=4 && await sha(v)===DB.settings.secu.pin){ $("#lock").classList.remove("open"); lastAct=Date.now(); } });
+setInterval(()=>{ const d=+DB.settings.secu.delai; if(DB.settings.secu.pin && d && Date.now()-lastAct>d*60000 && !$("#lock").classList.contains("open")) lock(); },15000);
+
+/* ================= Démarrage ================= */
+load(); applyDisplay(); $("#ver").textContent=VERSION; render(); startTick(); lock();
+window.addEventListener("beforeunload",()=>{ try{ localStorage.setItem(STORE, JSON.stringify(DB)); }catch(e){} });
+if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
