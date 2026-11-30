@@ -1,0 +1,26 @@
+COMPTE RENDU DE RÉUNION, version 1.1.0
+Windows et Android (Tauri 2)
+Conception et maintenance : P. Bendé André, netweb@gmail.com
+
+CONTENU DE CE DOSSIER
+  ../compte-rendu/index.html    interface unique (PC, téléphone, navigateur)
+  src-tauri/src/lib.rs          cœur Rust : base SQLite, copies quotidiennes, menus Windows
+  src-tauri/gen/android/        projet Android (pont PDF, partage, Téléchargements)
+  src-tauri/tauri.conf.json     identifiant ci.yamoussoukro.comptesrendus
+
+DONNÉES
+  Base SQLite : comptes-rendus.db dans le dossier de données de l'application
+    Windows : %APPDATA%\ci.yamoussoukro.comptesrendus\
+    Android : stockage privé de l'application
+  Copie automatique chaque jour dans le sous-dossier « sauvegardes » ; 60 copies gardées.
+  Une mise à jour s'installe par-dessus l'ancienne version : les réunions restent.
+
+CONSTRUIRE
+  Windows : npx tauri build --target x86_64-pc-windows-gnu
+  Android : npx tauri android build --apk --target aarch64 armv7
+            (ANDROID_HOME, NDK_HOME, JDK 17 ou plus)
+
+SIGNATURE ANDROID
+  La clé se trouve dans src-tauri/gen/android/comptes-rendus.keystore, mot de passe dans
+  keystore.properties. Gardez ces deux fichiers en lieu sûr : chaque mise à jour de l'APK
+  doit être signée avec la même clé, sinon Android refuse l'installation par-dessus.

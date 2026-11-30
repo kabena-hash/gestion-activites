@@ -1,0 +1,3 @@
+-keepclassmembers class ci.yamoussoukro.comptesrendus.CRBridge { @android.webkit.JavascriptInterface <methods>; }
+-keep class android.print.PdfEcrivain { *; }
+-keep class android.print.PdfEcrivain$* { *; }

@@ -215,6 +215,11 @@ hr.s{border:0;border-top:1px solid var(--field-b);margin:14px 0}
 .fmt label:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .fmt b{font-size:13.5px;display:block}
 .fmt span{font-size:11.5px;color:var(--muted)}
+.exp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.exp .big{grid-column:1/-1;height:48px;font-size:15px}
+details.more summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:6px;padding:4px 0}
+details.more summary::before{content:"›";font-size:18px;transition:transform .2s;display:inline-block}
+details.more[open] summary::before{transform:rotate(90deg)}
 .chk{display:flex;gap:9px;align-items:center;font-size:13px;cursor:pointer}
 .chk input{width:17px;height:17px;accent-color:var(--accent)}
 .stage{padding:6px 0 30px;overflow-x:auto}
@@ -263,10 +268,6 @@ hr.s{border:0;border-top:1px solid var(--field-b);margin:14px 0}
 .alert{display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:14px;margin-bottom:14px;font-size:13.5px;border:1px solid rgba(217,138,16,.35);background:rgba(217,138,16,.12)}
 
 /* Verrouillage */
-#lock{position:fixed;inset:0;z-index:300;display:none;place-items:center;padding:16px;background:var(--bg)}
-#lock.open{display:grid}
-#lock .box{width:min(360px,100%);padding:30px 26px;text-align:center}
-#lock input{text-align:center;font-size:24px;letter-spacing:10px;margin-top:14px}
 
 /* Aide */
 .help h3{margin:18px 0 6px}
@@ -278,12 +279,12 @@ hr.s{border:0;border-top:1px solid var(--field-b);margin:14px 0}
 /* Barre mobile */
 nav.mob{display:none}
 
-@media (max-width:1100px){
+@media screen and (max-width:1100px){
   .live,.cr-wrap{grid-template-columns:1fr}
   .cr-opts{position:static}
   .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media (max-width:820px){
+@media screen and (max-width:820px){
   .app{grid-template-columns:1fr;padding:12px 12px 92px;gap:12px}
   aside.side{display:none}
   nav.mob{display:flex;position:fixed;left:10px;right:10px;bottom:10px;z-index:60;justify-content:space-around;padding:6px;border-radius:20px}
@@ -298,14 +299,15 @@ nav.mob{display:none}
   .act{grid-template-columns:1fr 1fr}
   .act .in:first-child{grid-column:1/-1}
   .tabs{display:flex;width:100%}
-  .tabs button{flex:1;justify-content:center;padding:8px 6px;font-size:13px}
+  .tabs button{flex:1;justify-content:center;padding:9px 4px;font-size:13px;white-space:nowrap}
+  .tabs button .n{display:none}
   .paper{padding:10mm 7mm;font-size:10.5pt;min-height:auto}
   .doc .dh{grid-template-columns:44px 1fr 0}
   .doc .dh img{width:42px;height:42px}
   .toc{columns:1}
   .clock .t{font-size:24px}
 }
-@media (max-width:480px){ .g4{grid-template-columns:1fr 1fr} .kpi .v{font-size:24px} .kpi .ic{display:none} }
+@media screen and (max-width:480px){ .g4{grid-template-columns:1fr 1fr} .kpi .v{font-size:24px} .kpi .ic{display:none} }
 
 /* Impression */
 #print-root{display:none}
@@ -333,13 +335,27 @@ nav.mob{display:none}
 
 <div id="modal"><div class="box glass" id="modal-box"></div></div>
 <div id="toasts"></div>
-<div id="lock"><div class="box glass"><div class="brand" style="justify-content:center"><div class="logo">CR</div></div><h3 style="margin:6px 0 0">Compte Rendu de Réunion</h3><p class="muted small">Tapez votre code pour ouvrir.</p><input class="in" id="lock-in" type="password" inputmode="numeric" autocomplete="off" aria-label="Code d'accès"></div></div>
 <div id="print-root"></div>
 
 <script>
 "use strict";
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const STORE = "crreunion:v1";
+
+/* ================= Plateforme (navigateur, Windows, Android) ================= */
+const ENV = { tauri: !!window.__TAURI_INTERNALS__, android: !!window.AndroidCR };
+ENV.desktop = ENV.tauri && !ENV.android;
+const invoke = (c,a)=> window.__TAURI_INTERNALS__.invoke(c,a);
+const MIME = {docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",pdf:"application/pdf",md:"text/markdown",csv:"text/csv",webm:"audio/webm",crreunion:"application/json",json:"application/json"};
+function blobB64(b){ return new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(String(r.result).split(",")[1]||""); r.onerror=ko; r.readAsDataURL(b); }); }
+function fullHtml(m){
+  return `<!DOCTYPE html><html lang="fr" data-theme="light"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><title>${esc(m.titre)}</title><style>${document.querySelector("style").textContent}</style><style>html,body{background:#fff!important}#print-root{display:block!important}.paper{box-shadow:none!important;transform:none!important;width:auto!important;max-width:none!important;min-height:0!important;padding:0!important;border-radius:0!important}</style></head><body><div id="print-root"><div class="paper">${docHTML(m)}</div></div></body></html>`;
+}
+function openUrl(u){ if(ENV.android) AndroidCR.openUrl(u); else if(ENV.tauri) invoke("open_url",{url:u}).catch(()=>toast("Ouverture impossible.","bad")); else window.open(u,"_blank"); }
+window.CRToast = (m,k)=>toast(m,k);
+window.CRBack = ()=>{ if($("#modal").classList.contains("open")){ closeModal(); return true; } if(S.view==="edit"){ if(S.tab!=="prep"){ S.tab=S.tab==="cr"?"live":"prep"; render(); } else go("list"); return true; } if(S.view!=="dash"){ go("dash"); return true; } return false; };
+window.CRMenu = (c)=>{ if(c==="help") go("help"); else if(c==="about") aboutBox(); else if(c==="print"){ if(S.view==="edit") doPrint(); else toast("Ouvrez une réunion pour imprimer son compte rendu."); } else if(c==="save"){ save(); toast("Enregistré"); } };
+function aboutBox(){ modal(`<div class="brand" style="padding:0 0 10px"><div class="logo">CR</div><div><b>Compte Rendu de Réunion</b><small>Version ${VERSION}</small></div></div><p>Conception et maintenance : P. Bendé André<br>netweb@gmail.com</p><p class="small muted">Préparation, conduite de séance et rédaction des comptes rendus, procès-verbaux et relevés de décisions.</p><div class="row"><span class="sp"></span><button class="btn" data-act="close-modal">Fermer</button></div>`); }
 
 /* ================= Icônes ================= */
 const I = (p)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -369,6 +385,7 @@ const IC = {
   dup:I('<path d="M8 4h10a2 2 0 0 1 2 2v10"/><rect x="4" y="8" width="12" height="12" rx="2"/>'),
   dl:I('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>'),
   ul:I('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>'),
+  share:I('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>'),
   wand:I('<path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M15 9h.01M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5"/>'),
   back:I('<path d="M19 12H5M12 19l-7-7 7-7"/>'),
   eye:I('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'),
@@ -429,24 +446,27 @@ function sentence(s){ s=cap(s); if(s && !/[.!?:;…»)]$/.test(s)) s+="."; retur
 function plural(n,s,p){ return n+" "+(n>1?(p||s+"s"):s); }
 function debounce(fn,ms){ let h; return (...a)=>{ clearTimeout(h); h=setTimeout(()=>fn(...a),ms); }; }
 function isLate(a){ return a.statut!=="fait" && a.echeance && a.echeance < today(); }
-function download(name, data, type){ const b=data instanceof Blob?data:new Blob([data],{type}); const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+async function download(name, data, type){ const ext=name.split(".").pop(); const b=data instanceof Blob?data:new Blob([data],{type:type||MIME[ext]||"application/octet-stream"});
+  if(ENV.android){ const r=AndroidCR.saveFile(name, await blobB64(b), b.type||MIME[ext]||"application/octet-stream"); if(r) toast("Enregistré : "+r); else toast("Enregistrement impossible.","bad"); return; }
+  if(ENV.tauri){ try{ const p=await invoke("save_file",{name, data:await blobB64(b)}); if(p) toast("Enregistré : "+p); }catch(e){ toast("Enregistrement impossible : "+e,"bad"); } return; }
+  downloadWeb(name,b); }
+function downloadWeb(name,b){ const u=URL.createObjectURL(b); const a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
 function slug(s){ return String(s||"reunion").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"reunion"; }
-async function sha(s){ const b=await crypto.subtle.digest("SHA-256", new TextEncoder().encode("crr|"+s)); return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join(""); }
 
 /* ================= Données ================= */
 const DEF_SETTINGS = {
   inst:{nom:"", sous:"", diocese:"", lieu:"", adresse:"", logo:"", couleurDoc:"#1f3f7a"},
   aff:{theme:"auto", hue:220, verre:58, flou:18, relief:true, reliefForce:1, anim:true, scene:"orbes", taille:15},
   cr:{format:"detaille", synthese:true, votes:true, tableauActions:true, presences:true, signatures:true, polir:true, pied:true},
-  secu:{pin:"", delai:10},
 };
 let DB = {meetings:[], settings:structuredClone(DEF_SETTINGS)};
-function load(){
+async function load(){
+  if(ENV.tauri){ try{ let r=await invoke("db_load"); if(!r){ r=localStorage.getItem(STORE); } if(r){ const o=JSON.parse(r); DB.meetings=o.meetings||[]; DB.settings=deepMerge(structuredClone(DEF_SETTINGS), o.settings||{}); } }catch(e){ console.warn(e); toast("Lecture de la base impossible : "+e,"bad"); } return; }
   try{ const r=localStorage.getItem(STORE); if(r){ const o=JSON.parse(r); DB.meetings=o.meetings||[]; DB.settings=deepMerge(structuredClone(DEF_SETTINGS), o.settings||{}); } }catch(e){ console.warn(e); }
 }
 function deepMerge(a,b){ for(const k in b){ if(b[k] && typeof b[k]==="object" && !Array.isArray(b[k])) a[k]=deepMerge(a[k]||{}, b[k]); else a[k]=b[k]; } return a; }
 let saveTimer=null;
-function save(){ try{ localStorage.setItem(STORE, JSON.stringify(DB)); markSaved(); }catch(e){ toast("Mémoire du navigateur pleine : exportez une sauvegarde.", "bad"); } }
+function save(){ if(ENV.tauri){ invoke("db_save",{json:JSON.stringify(DB)}).then(markSaved).catch(e=>toast("Enregistrement impossible : "+e,"bad")); return; } try{ localStorage.setItem(STORE, JSON.stringify(DB)); markSaved(); }catch(e){ toast("Mémoire du navigateur pleine : exportez une sauvegarde.", "bad"); } }
 const saveSoon = debounce(save, 500);
 function touch(m){ m.modifieLe = new Date().toISOString(); saveSoon(); markSaving(); }
 function markSaving(){ const s=$("#saved"); if(s) s.innerHTML='<span class="dot" style="color:var(--warn)"></span>Enregistrement…'; }
@@ -649,7 +669,7 @@ function tLive(m){
     <div class="small muted">${m.heureDebut?"Ouverte à "+hFr(m.heureDebut):"Séance non ouverte"}${m.heureFin?" · Close à "+hFr(m.heureFin):""}</div>
     <span class="sp" style="flex:1"></span>
     <span id="rec-ind"></span>
-    <button class="btn ghost sm" data-act="rec" title="Enregistrer le son de la réunion">${IC.rec} ${S.rec?"Arrêter l'audio":"Audio"}</button>
+    ${ENV.android?"":`<button class="btn ghost sm" data-act="rec" title="Enregistrer le son de la réunion">${IC.rec} ${S.rec?"Arrêter l'audio":"Audio"}</button>`}
     ${S.running? `<button class="btn warn" data-act="pause">${IC.pause} Pause</button>` : `<button class="btn ok" data-act="start">${IC.play} ${m.heureDebut?"Reprendre":"Ouvrir la séance"}</button>`}
     <button class="btn bad" data-act="close">${IC.stop} Clore</button>
   </div>
@@ -697,24 +717,30 @@ function tCR(m){
   const F=[["pv","Procès-verbal","Style officiel, date en toutes lettres, quorum, signatures"],["detaille","Compte rendu détaillé","Synthèse, échanges point par point, décisions, actions"],["releve","Relevé de décisions","Décisions et actions seulement, une page"],["synthese","Note de synthèse","Résumé pour diffusion rapide"]];
   return `<div class="cr-wrap">
   <div class="cr-opts glass">
+    ${exportButtons()}
     <div class="fmt">${F.map(([k,n,d])=>`<label><input type="radio" name="fmt" value="${k}" ${c.format===k?"checked":""}><div><b>${n}</b><span>${d}</span></div></label>`).join("")}</div>
+    <details class="more" ${matchMedia("(min-width:821px)").matches?"open":""}><summary>Options et compléments</summary><div style="display:grid;gap:12px;margin-top:10px">
     <div style="display:grid;gap:8px">
       ${[["synthese","Synthèse en tête"],["presences","Liste des présences"],["votes","Détail des votes"],["tableauActions","Tableau des actions"],["signatures","Signatures"],["polir","Mise en forme des phrases"],["pied","Pied de page"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-cr="${k}" ${c[k]?"checked":""}>${l}</label>`).join("")}
     </div>
     <label class="f">Synthèse rédigée (sinon générée)<textarea class="in" data-f="synthese" style="min-height:80px" placeholder="Laissez vide pour une synthèse automatique">${esc(m.synthese)}</textarea></label>
     <label class="f">Points divers<textarea class="in" data-f="divers" style="min-height:60px">${esc(m.divers)}</textarea></label>
     <div class="fields" style="grid-template-columns:1fr 1fr"><label class="f">Prochaine réunion<input class="in" type="date" data-f="prochaine.date" value="${esc(m.prochaine.date)}"></label><label class="f">Heure<input class="in" type="time" data-f="prochaine.heure" value="${esc(m.prochaine.heure)}"></label><label class="f wide">Lieu<input class="in" data-f="prochaine.lieu" value="${esc(m.prochaine.lieu)}"></label></div>
-    <hr class="s" style="margin:2px 0">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <button class="btn" data-act="print">${IC.print} Imprimer, PDF</button>
-      <button class="btn" data-act="docx" style="--b:#2b579a">${IC.word} Word</button>
-      <button class="btn ghost" data-act="copytxt">${IC.copy} WhatsApp</button>
-      <button class="btn ghost" data-act="mail">${IC.mail} Courriel</button>
-      <button class="btn ghost" data-act="md">${IC.dl} Markdown</button>
-      <button class="btn ghost" data-act="claude" style="color:#c15f3c">${IC.spark} Avec Claude</button>
-    </div>
+    </div></details>
   </div>
   <div class="stage"><div class="paper" id="paper"></div></div></div>`;
+}
+
+function exportButtons(){
+  const claude=`<button class="btn ghost" data-act="claude" style="color:#c15f3c">${IC.spark} Avec Claude</button>`;
+  if(ENV.android) return `<div class="exp"><button class="btn big" data-act="sharepdf">${IC.share} Partager le PDF</button>
+    <button class="btn" data-act="sharedocx" style="--b:#2b579a">${IC.word} Partager Word</button><button class="btn ok" data-act="copytxt">${IC.share} Texte WhatsApp</button>
+    <button class="btn ghost" data-act="savepdf">${IC.dl} Enregistrer PDF</button><button class="btn ghost" data-act="print">${IC.print} Imprimer</button>
+    <button class="btn ghost" data-act="docx">${IC.dl} Enregistrer Word</button>${claude}</div>`;
+  return `<div class="exp"><button class="btn" data-act="print">${IC.print} Imprimer, PDF</button>
+    <button class="btn" data-act="docx" style="--b:#2b579a">${IC.word} Word</button>
+    <button class="btn ghost" data-act="copytxt">${IC.copy} WhatsApp</button><button class="btn ghost" data-act="mail">${IC.mail} Courriel</button>
+    <button class="btn ghost" data-act="md">${IC.dl} Markdown</button>${claude}</div>`;
 }
 
 /* ---------- Actions (vue globale) ---------- */
@@ -763,12 +789,9 @@ function vSettings(){
     <label class="f">Format<select class="in" data-s="cr.format"><option value="pv" ${s.cr.format==="pv"?"selected":""}>Procès-verbal</option><option value="detaille" ${s.cr.format==="detaille"?"selected":""}>Compte rendu détaillé</option><option value="releve" ${s.cr.format==="releve"?"selected":""}>Relevé de décisions</option><option value="synthese" ${s.cr.format==="synthese"?"selected":""}>Note de synthèse</option></select></label>
   </div><p class="small muted">Les options cochées dans l'onglet Compte rendu sont gardées pour les réunions suivantes.</p></div>
 
-  <div class="card glass"><h2>${IC.gear} Sécurité et données</h2>
-    <div class="fields"><label class="f">Code d'ouverture (4 chiffres ou plus)<input class="in" id="pin1" type="password" inputmode="numeric" placeholder="${s.secu.pin?"Code défini, saisir pour changer":"Aucun code"}"></label>
-    <label class="f">Verrouillage après inactivité<select class="in" data-s="secu.delai" data-num="1">${[0,5,10,15,30].map(n=>`<option value="${n}" ${s.secu.delai==n?"selected":""}>${n?n+" minutes":"Jamais"}</option>`).join("")}</select></label></div>
-    <div class="row" style="margin-top:10px"><button class="btn sm" data-act="setpin">Enregistrer le code</button>${s.secu.pin?`<button class="btn ghost sm" data-act="delpin">Retirer le code</button>`:""}</div>
-    <hr class="s"><div class="row"><button class="btn ghost sm" data-act="export">${IC.dl} Sauvegarde complète</button><button class="btn ghost sm" data-act="import">${IC.ul} Restaurer ou fusionner</button><button class="btn ghost sm" data-act="reset">Réinitialiser l'affichage</button></div>
-    <p class="small muted">Les données restent dans ce navigateur, sur cet appareil. Faites une sauvegarde régulière sur clé USB ou envoyez le fichier par WhatsApp pour le fusionner sur un autre appareil.</p>
+  <div class="card glass"><h2>${IC.gear} Données</h2>
+    <div class="row"><button class="btn ghost sm" data-act="export">${IC.dl} Sauvegarde complète</button>${ENV.android?`<button class="btn ghost sm" data-act="sharebackup">${IC.share} Envoyer la sauvegarde</button>`:""}<button class="btn ghost sm" data-act="import">${IC.ul} Restaurer ou fusionner</button>${ENV.desktop?`<button class="btn ghost sm" data-act="usb">${IC.dl} Copier la base sur une clé USB</button><button class="btn ghost sm" data-act="backups">Dossier des sauvegardes</button>`:""}<button class="btn ghost sm" data-act="reset">Réinitialiser l'affichage</button></div>
+    <p class="small muted">${ENV.tauri?"Les données sont enregistrées dans la base du logiciel sur cet appareil. Une copie automatique est faite chaque jour ; les 60 dernières sont gardées.":"Les données restent dans ce navigateur, sur cet appareil."} Envoyez la sauvegarde complète par WhatsApp ou clé USB pour la fusionner sur un autre appareil.</p>
   </div></div>`;
 }
 
@@ -778,18 +801,18 @@ function vHelp(){
   return topbar("Guide d'utilisation") + `<div class="card glass help">
   <div class="toc">${H.map(([k,l],i)=>`<a data-anchor="${k}">${i+1}. ${l}</a>`).join("")}</div>
   <h3 id="h1">1. Prise en main</h3><p>Ouvrez <b>Paramètres</b> et saisissez le nom de l'institution, le diocèse, la ville et le logo : ces éléments forment l'en-tête de chaque document. Sur l'accueil, choisissez un modèle de réunion. Le travail se fait en trois onglets : Préparation, Séance, Compte rendu. Tout s'enregistre automatiquement.</p>
-  <p>Pour installer le logiciel : sur ordinateur, ouvrez le fichier dans Chrome ou Edge puis cliquez sur l'icône d'installation de la barre d'adresse ; sur téléphone, menu du navigateur, « Ajouter à l'écran d'accueil ».</p>
+  <p><b>Windows</b> : lancez <code>Comptes-Rendus-Installation.exe</code>, ou la version portable sans installation. <b>Android</b> : ouvrez le fichier APK reçu, autorisez l'installation pour cette source, puis ouvrez « Comptes rendus ». Navigateur : ouvrez <code>index.html</code> dans Chrome ou Edge.</p>
   <h3 id="h2">2. Préparer la réunion</h3><ul><li>Renseignez date, lieu, présidence, secrétaire et quorum.</li><li>Ajoutez les participants un par un ou collez une liste (un nom par ligne, fonction après une virgule). Un clic sur un nom change son statut : Présent, Excusé, Absent, Invité. Le quorum se calcule seul.</li><li>Construisez l'ordre du jour : intitulé, rapporteur, durée prévue. Les flèches réordonnent les points.</li><li>Le bouton <b>Préparer la réunion suivante</b> recopie participants et réglages, et reprend les actions non réalisées dans un point de suivi.</li></ul>
   <h3 id="h3">3. Conduire la séance</h3><p><b>Ouvrir la séance</b> note l'heure d'ouverture et lance les chronomètres. Chaque point affiche le temps passé face au temps prévu ; la barre devient rouge en cas de dépassement. Cliquez sur un point pour y passer. <b>Clore</b> note l'heure de clôture.</p><p>Pour chaque point : notes des échanges, décisions (consensus, unanimité ou vote chiffré), actions avec responsable, échéance et statut.</p>
   <h3 id="h4">4. Saisie rapide</h3><p>Une seule ligne pour tout consigner sans quitter le clavier :</p><ul><li><code>Le trésorier présente le bilan</code> ajoute une note.</li><li><code>d: Le budget 2027 est adopté</code> ajoute une décision.</li><li><code>v: 12/1/2</code> enregistre le vote de la dernière décision (pour, contre, abstentions).</li><li><code>a: Envoyer les devis @Koffi 15/12 !</code> crée une action confiée à Koffi pour le 15 décembre, prioritaire.</li></ul>
   <p>Le bouton <b>Notes brutes</b> accepte un texte entier, par exemple une transcription : chaque ligne qui commence par <code>#</code> ouvre un nouveau point, les autres suivent les règles ci-dessus.</p>
-  <h3 id="h5">5. Dictée et audio</h3><p>Le micro transcrit votre voix en français directement dans les notes du point en cours (Chrome et Edge, connexion Internet requise par le navigateur). Le bouton <b>Audio</b> enregistre le son de la réunion ; à l'arrêt, le fichier audio se télécharge sur l'appareil.</p>
-  <h3 id="h6">6. Rédiger le compte rendu</h3><p>Quatre formats sont prêts : <b>procès-verbal</b> (date et heures en toutes lettres, quorum, formule de clôture, signatures), <b>compte rendu détaillé</b>, <b>relevé de décisions</b> et <b>note de synthèse</b>. Les options règlent la synthèse, les présences, les votes, le tableau des actions et les signatures. La synthèse s'écrit seule à partir des données si vous la laissez vide.</p><p>Exports : impression ou PDF (choisir « Enregistrer au format PDF »), Word (.docx), texte formaté pour WhatsApp, courriel, Markdown.</p>
+  <h3 id="h5">5. Dictée et audio</h3><p><b>Téléphone</b> : touchez la zone de notes ou la saisie rapide, puis le micro du clavier ; votre voix s'écrit directement. <b>Windows</b> : cliquez dans les notes et appuyez sur <code>Windows + H</code>. <b>Navigateur Chrome ou Edge</b> : le bouton micro transcrit dans les notes du point en cours. Le bouton <b>Audio</b> (ordinateur) enregistre le son de la réunion dans un fichier.</p>
+  <h3 id="h6">6. Rédiger le compte rendu</h3><p>Quatre formats sont prêts : <b>procès-verbal</b> (date et heures en toutes lettres, quorum, formule de clôture, signatures), <b>compte rendu détaillé</b>, <b>relevé de décisions</b> et <b>note de synthèse</b>. Les options règlent la synthèse, les présences, les votes, le tableau des actions et les signatures. La synthèse s'écrit seule à partir des données si vous la laissez vide.</p><p><b>Sur le téléphone</b> : « Partager le PDF » produit un PDF A4 et ouvre le menu de partage (WhatsApp, Gmail, Drive). « Partager Word », « Texte WhatsApp », « Enregistrer PDF » (dossier Téléchargements › Comptes rendus) et « Imprimer » complètent. <b>Sur l'ordinateur</b> : impression ou PDF (« Microsoft Print to PDF »), Word (.docx), texte pour WhatsApp, courriel, Markdown.</p>
   <h3 id="h7">7. Assistance de Claude</h3><p>Le bouton <b>Avec Claude</b> prépare une demande complète à copier dans Claude. Claude rédige une synthèse et une version soignée de chaque point, ou structure une transcription brute. Recollez sa réponse dans le second champ : le logiciel l'intègre au compte rendu. Aucune clé ni connexion n'est demandée au logiciel.</p>
   <h3 id="h8">8. Suivi des actions</h3><p>L'écran <b>Actions</b> rassemble les actions de toutes les réunions, filtrées par statut ou par responsable, avec les retards en rouge. Modifiez le statut directement ; l'export CSV s'ouvre dans Excel.</p>
   <h3 id="h9">9. Sauvegarde et fusion</h3><p><b>Sauvegarde complète</b> produit un fichier .crreunion. <b>Restaurer ou fusionner</b> l'intègre : les réunions nouvelles sont ajoutées, une réunion existante est remplacée seulement par une version plus récente. Un rapport indique le résultat.</p>
   <h3 id="h10">10. Raccourcis clavier</h3><ul><li><code>Ctrl K</code> recherche</li><li><code>Ctrl S</code> enregistrer</li><li><code>Ctrl P</code> imprimer le compte rendu</li><li><code>Alt ↓</code> et <code>Alt ↑</code> point suivant ou précédent en séance</li><li><code>Échap</code> fermer une fenêtre</li></ul>
-  <h3 id="h11">11. Questions fréquentes</h3><ul><li><b>Où sont mes données ?</b> Dans le navigateur de cet appareil. Sauvegardez régulièrement.</li><li><b>Le logo n'apparaît pas dans Word.</b> Le logo figure à l'impression et en PDF ; l'export Word garde le texte et les tableaux.</li><li><b>Le micro reste inactif.</b> Autorisez le micro pour ce site dans le navigateur et vérifiez la connexion.</li><li><b>J'ai oublié le code.</b> Le code protège l'écran ; restaurez une sauvegarde dans un navigateur neuf.</li></ul>
+  <h3 id="h11">11. Questions fréquentes</h3><ul><li><b>Où sont mes données ?</b> Dans la base du logiciel sur cet appareil, avec une copie automatique chaque jour. Faites aussi une sauvegarde complète de temps en temps.</li><li><b>Le logo n'apparaît pas dans Word.</b> Le logo figure à l'impression et en PDF ; l'export Word garde le texte et les tableaux.</li><li><b>Le micro du clavier écrit en anglais.</b> Choisissez le français dans les langues du clavier.</li></ul>
   <h3 id="h12">12. À propos</h3><p><b>Compte Rendu de Réunion</b>, version ${VERSION}.<br>Conception et maintenance : P. Bendé André<br>netweb@gmail.com</p>
   </div>`;
 }
@@ -926,10 +949,10 @@ const drawSoon=debounce(drawReport,250);
 function docText(m, md){
   const B=buildDoc(m), i=DB.settings.inst; const L=[];
   const f=s=> md? s : s.replace(/\*\*(.+?)\*\*/g,"*$1*").replace(/(^|[^*])\*([^*]+?)\*(?!\*)/g,"$1_$2_");
-  L.push(md? `**${i.nom||""}**` : `*${(i.nom||"").toUpperCase()}*`); if(m.confidentiel) L.push(md?"**CONFIDENTIEL**":"*CONFIDENTIEL*");
+  if(i.nom) L.push(md? `**${i.nom}**` : `*${i.nom.toUpperCase()}*`); if(m.confidentiel) L.push(md?"**CONFIDENTIEL**":"*CONFIDENTIEL*");
   const R=b=>{ switch(b.t){
     case "title": L.push("", md?"# "+b.text:"*"+b.text.toUpperCase()+"*"); break;
-    case "sub": L.push(md?"_"+b.text+"_":"_"+b.text+"_"); break;
+    case "sub": { const t=b.text.replace(/\*\*/g,""); L.push("_"+t+"_"); break; }
     case "h": L.push("", md?"## "+b.text:"*"+b.text.toUpperCase()+"*"); break;
     case "h3": L.push("", md?"### "+b.text:"*"+b.text+"*"); break;
     case "p": case "dec": L.push(f(b.text)); break;
@@ -940,7 +963,7 @@ function docText(m, md){
     case "box": L.push("", md?"> **"+b.title+"**":"*"+b.title.toUpperCase()+"*"); b.blocks.forEach(x=>{ if(x.t==="p") L.push((md?"> ":"")+f(x.text)); }); break;
     case "sign": L.push(""); b.items.forEach(([l,n])=>L.push(l+(n?" : "+n:""))); break;
   }};
-  B.forEach(R); return L.join("\n").replace(/\n{3,}/g,"\n\n");
+  B.forEach(R); return L.join("\n").replace(/\n{3,}/g,"\n\n").trim();
 }
 
 /* --- Word (.docx) sans bibliothèque --- */
@@ -1091,6 +1114,7 @@ function startTick(){ if(tick) return; tick=setInterval(()=>{ const m=cur(); if(
 
 /* ================= Dictée et audio ================= */
 function startDictation(){
+  if(ENV.tauri){ modal(`<h3>${IC.mic.replace("<svg","<svg style='width:20px;height:20px;vertical-align:-4px'")} Dictée vocale</h3><p>${ENV.android?"Touchez la zone de notes ou la saisie rapide, puis le <b>micro du clavier</b> (Gboard ou Samsung). La voix s'écrit directement, en français, avec la ponctuation dictée : « virgule », « point », « à la ligne ».":"Cliquez dans la zone de notes puis appuyez sur <b>Windows + H</b> : la dictée de Windows écrit votre voix directement. Dites « virgule », « point », « nouvelle ligne »."}</p><div class="row"><span class="sp"></span><button class="btn" data-act="close-modal">Compris</button></div>`); return; }
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR){ toast("Dictée indisponible dans ce navigateur : utilisez Chrome ou Edge.","bad"); return; }
   const r=new SR(); r.lang="fr-FR"; r.continuous=true; r.interimResults=true;
   r.onresult=e=>{ const m=cur(); const p=m&&m.points[S.pt]; if(!p) return; let interim="";
@@ -1148,7 +1172,7 @@ document.addEventListener("keydown", e=>{
 });
 
 function addPart(){ const m=cur(); const n=$("#np-nom").value.trim(); if(!n) return; m.participants.push({id:uid(),nom:n,fonction:$("#np-fn").value.trim(),statut:"P"}); touch(m); render(); $("#np-nom").focus(); }
-function doPrint(){ const m=cur(); if(!m) return; $("#print-root").innerHTML=`<div class="paper">${docHTML(m)}</div>`; const t=document.title; document.title=slug(m.titre)+"-"+m.date; setTimeout(()=>{ window.print(); document.title=t; },60); }
+function doPrint(){ const m=cur(); if(!m) return; if(ENV.android){ AndroidCR.printHtml(slug(m.titre)+"-"+m.date, fullHtml(m)); return; } $("#print-root").innerHTML=`<div class="paper">${docHTML(m)}</div>`; const t=document.title; document.title=slug(m.titre)+"-"+m.date; setTimeout(()=>{ window.print(); document.title=t; },60); }
 
 document.addEventListener("click", async e=>{
   const t=e.target.closest("[data-go],[data-open],[data-new],[data-tab],[data-act],[data-cycle],[data-delpart],[data-delpt],[data-mvpt],[data-pt],[data-deldec],[data-delact],[data-hue],[data-af2],[data-anchor]");
@@ -1183,29 +1207,34 @@ document.addEventListener("click", async e=>{
     case "adddec": m.points[S.pt].decisions.push({id:uid(),texte:"",mode:"consensus"}); touch(m); render(); { const ts=$$(".dec textarea"); if(ts.length) ts[ts.length-1].focus(); } break;
     case "addact": m.actions.push({id:uid(),texte:"",resp:"",echeance:"",prio:"normale",statut:"afaire",pointId:m.points[S.pt].id}); touch(m); render(); { const ts=$$(".act input[data-af=texte]"); if(ts.length) ts[ts.length-1].focus(); } break;
     case "redac": { const p=m.points[S.pt]; p.redaction=p.notes||" "; touch(m); render(); break; }
-    case "dict": if(S.dict){ stopDictation(); render(); } else { startDictation(); render(); } break;
+    case "dict": if(S.dict){ stopDictation(); render(); } else { startDictation(); if(!ENV.tauri) render(); } break;
     case "rec": toggleRec(); break;
     case "rawclaude2": if(!m.notesBrutes.trim()){ openRaw(m); toast("Collez d'abord la transcription, puis « Faire structurer par Claude »."); } else openClaude("transcription"); break;
     case "rawnotes": openRaw(m); break;
     case "rawok": { m.notesBrutes=$("#raw").value; const n=parseRaw(m,m.notesBrutes); touch(m); closeModal(); render(); toast(`${n.pts} points, ${n.dec} décisions, ${n.act} actions, ${n.notes} notes`); break; }
     case "rawclaude": m.notesBrutes=$("#raw").value; touch(m); openClaude("transcription"); break;
     case "claude": openClaude("redaction"); break;
-    case "copyprompt": { const v=$("#cl-prompt").value; try{ await navigator.clipboard.writeText(v); toast("Demande copiée : collez-la dans Claude."); }catch(_){ $("#cl-prompt").select(); document.execCommand("copy"); toast("Demande copiée."); } break; }
+    case "copyprompt": { const v=$("#cl-prompt").value; if(ENV.android){ AndroidCR.copyText(v); toast("Demande copiée : collez-la dans Claude."); break; } try{ await navigator.clipboard.writeText(v); toast("Demande copiée : collez-la dans Claude."); }catch(_){ $("#cl-prompt").select(); document.execCommand("copy"); toast("Demande copiée."); } break; }
     case "applyclaude": try{ const r=applyClaude(m,$("#cl-resp").value); touch(m); closeModal(); render(); toast(`Réponse intégrée : ${r.up} points mis à jour, ${r.add} ajoutés.`); }catch(err){ toast("Réponse illisible : collez uniquement le JSON rendu par Claude.","bad"); } break;
     case "print": doPrint(); break;
-    case "docx": download(`${slug(m.titre)}-${m.date}.docx`, docx(m)); toast("Document Word téléchargé."); break;
+    case "sharepdf": AndroidCR.sharePdf(`${slug(m.titre)}-${m.date}.pdf`, fullHtml(m)); toast("Préparation du PDF…"); break;
+    case "savepdf": AndroidCR.savePdf(`${slug(m.titre)}-${m.date}.pdf`, fullHtml(m)); toast("Préparation du PDF…"); break;
+    case "sharedocx": AndroidCR.shareFile(`${slug(m.titre)}-${m.date}.docx`, await blobB64(docx(m)), MIME.docx); break;
+    case "sharebackup": AndroidCR.shareFile(`sauvegarde-comptes-rendus-${today()}.crreunion`, await blobB64(new Blob([JSON.stringify({app:"crreunion",version:VERSION,exporte:new Date().toISOString(),meetings:DB.meetings,settings:DB.settings})])), "application/octet-stream"); break;
+    case "usb": invoke("backup_usb").then(p=>{ if(p) toast("Base copiée : "+p); }).catch(e=>toast("Copie impossible : "+e,"bad")); break;
+    case "backups": invoke("open_backups").catch(e=>toast(String(e),"bad")); break;
+    case "openclaude": openUrl("https://claude.ai/new"); break;
+    case "docx": download(`${slug(m.titre)}-${m.date}.docx`, docx(m)); if(!ENV.tauri) toast("Document Word téléchargé."); break;
     case "md": download(`${slug(m.titre)}-${m.date}.md`, docText(m,true), "text/markdown"); break;
-    case "copytxt": { const tx=docText(m,false); try{ await navigator.clipboard.writeText(tx); toast("Texte copié : collez-le dans WhatsApp."); }catch(_){ modal(`<h3>Texte pour WhatsApp</h3><textarea class="in" style="min-height:300px">${esc(tx)}</textarea>`); } break; }
-    case "mail": { const em=m.participants.map(p=>p.email).filter(Boolean).join(","); const body=docText(m,false).replace(/\*/g,"").replace(/_/g,""); location.href=`mailto:${em}?subject=${encodeURIComponent(m.titre+" du "+dShort(m.date))}&body=${encodeURIComponent(body.slice(0,1800))}`; break; }
+    case "copytxt": { const tx=docText(m,false); if(ENV.android){ AndroidCR.shareText(m.titre+" du "+dShort(m.date), tx); break; } try{ await navigator.clipboard.writeText(tx); toast("Texte copié : collez-le dans WhatsApp."); }catch(_){ modal(`<h3>Texte pour WhatsApp</h3><textarea class="in" style="min-height:300px">${esc(tx)}</textarea>`); } break; }
+    case "mail": { const em=m.participants.map(p=>p.email).filter(Boolean).join(","); const body=docText(m,false).replace(/\*/g,"").replace(/_/g,""); const u=`mailto:${em}?subject=${encodeURIComponent(m.titre+" du "+dShort(m.date))}&body=${encodeURIComponent(body.slice(0,1800))}`; if(ENV.tauri) openUrl(u); else location.href=u; break; }
     case "dupnext": { const n=newMeeting(m.type,m); DB.meetings.push(n); save(); S.cur=n.id; S.pt=0; S.running=false; go("edit",{tab:"prep"}); toast("Réunion suivante préparée avec les actions en cours."); break; }
     case "delmeeting": confirmBox(`Supprimer définitivement « ${m.titre} » du ${dShort(m.date)} ?`,()=>{ DB.meetings=DB.meetings.filter(x=>x.id!==m.id); save(); S.cur=null; go("list"); toast("Réunion supprimée."); }); break;
-    case "export": { const d=new Date(); download(`sauvegarde-comptes-rendus-${today()}-${String(d.getHours()).padStart(2,"0")}${String(d.getMinutes()).padStart(2,"0")}.crreunion`, JSON.stringify({app:"crreunion",version:VERSION,exporte:d.toISOString(),meetings:DB.meetings,settings:{...DB.settings,secu:{pin:"",delai:DB.settings.secu.delai}}},null,1),"application/json"); toast("Sauvegarde téléchargée."); break; }
+    case "export": { const d=new Date(); download(`sauvegarde-comptes-rendus-${today()}-${String(d.getHours()).padStart(2,"0")}${String(d.getMinutes()).padStart(2,"0")}.crreunion`, JSON.stringify({app:"crreunion",version:VERSION,exporte:d.toISOString(),meetings:DB.meetings,settings:DB.settings},null,1),"application/json"); toast("Sauvegarde téléchargée."); break; }
     case "import": pickFile(".crreunion,.json", async f=>{ try{ const o=JSON.parse(await f.text()); if(!Array.isArray(o.meetings)) throw 0; let a=0,u=0,ig=0; o.meetings.forEach(x=>{ const i=DB.meetings.findIndex(y=>y.id===x.id); if(i<0){ DB.meetings.push(x); a++; } else if((x.modifieLe||"")>(DB.meetings[i].modifieLe||"")){ DB.meetings[i]=x; u++; } else ig++; }); if(!DB.settings.inst.nom && o.settings?.inst) DB.settings.inst=o.settings.inst; save(); render(); modal(`<h3>Fusion terminée</h3><p>${plural(a,"réunion ajoutée","réunions ajoutées")}<br>${plural(u,"réunion mise à jour","réunions mises à jour")}<br>${plural(ig,"réunion déjà à jour","réunions déjà à jour")}</p><div class="row"><span class="sp"></span><button class="btn" data-act="close-modal">Fermer</button></div>`); }catch(_){ toast("Fichier de sauvegarde illisible.","bad"); } }); break;
     case "actcsv": { const rows=[["Réunion","Date","Action","Responsable","Échéance","Priorité","Statut"]]; DB.meetings.forEach(mm=>mm.actions.forEach(a=>rows.push([mm.titre,dShort(mm.date),a.texte,a.resp,dShort(a.echeance),a.prio,{afaire:"À faire",encours:"En cours",fait:"Réalisée"}[a.statut]]))); download(`actions-${today()}.csv`,"﻿"+rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n"),"text/csv"); break; }
     case "logo": pickFile("image/*", f=>{ const r=new FileReader(); r.onload=()=>{ const img=new Image(); img.onload=()=>{ const c=document.createElement("canvas"); const k=Math.min(1,240/Math.max(img.width,img.height)); c.width=img.width*k; c.height=img.height*k; c.getContext("2d").drawImage(img,0,0,c.width,c.height); DB.settings.inst.logo=c.toDataURL("image/png"); save(); render(); }; img.src=r.result; }; r.readAsDataURL(f); }); break;
     case "dellogo": DB.settings.inst.logo=""; save(); render(); break;
-    case "setpin": { const v=$("#pin1").value.trim(); if(v.length<4){ toast("Le code compte au moins 4 caractères.","bad"); break; } DB.settings.secu.pin=await sha(v); save(); render(); toast("Code enregistré."); break; }
-    case "delpin": DB.settings.secu.pin=""; save(); render(); toast("Code retiré."); break;
     case "reset": DB.settings.aff=structuredClone(DEF_SETTINGS.aff); save(); applyDisplay(); render(); break;
   }
 });
@@ -1217,7 +1246,7 @@ function openClaude(mode){
   <p class="muted small">1. Copiez la demande et collez-la dans Claude (claude.ai ou l'application). 2. Copiez la réponse de Claude et collez-la dans le second champ. 3. Intégrez.</p>
   <div class="row" style="margin-bottom:8px"><button class="btn ${mode==="redaction"?"":"ghost"} sm" data-act="claude">Rédiger à partir des notes</button><button class="btn ${mode==="transcription"?"":"ghost"} sm" data-act="rawclaude2">Structurer une transcription</button></div>
   <textarea class="in" id="cl-prompt" style="min-height:150px;font-size:12px" readonly>${esc(claudePrompt(m,mode))}</textarea>
-  <div class="row" style="margin:8px 0 14px"><button class="btn" data-act="copyprompt">${IC.copy} Copier la demande</button></div>
+  <div class="row" style="margin:8px 0 14px"><button class="btn" data-act="copyprompt">${IC.copy} Copier la demande</button><button class="btn ghost" data-act="openclaude">${IC.spark} Ouvrir Claude</button></div>
   <label class="f">Réponse de Claude<textarea class="in" id="cl-resp" style="min-height:130px;font-size:12px" placeholder='{"synthese": "...", "points": [...]}'></textarea></label>
   <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" data-act="close-modal">Fermer</button><button class="btn ok" data-act="applyclaude">Intégrer la réponse</button></div>`);
 }
@@ -1252,17 +1281,12 @@ function demoMeeting(){
   m.statut="valide"; return m;
 }
 
-/* ================= Verrouillage ================= */
-let lastAct=Date.now();
-["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>lastAct=Date.now(),{passive:true}));
-function lock(){ if(!DB.settings.secu.pin) return; $("#lock").classList.add("open"); const i=$("#lock-in"); i.value=""; setTimeout(()=>i.focus(),50); }
-$("#lock-in").addEventListener("input", async e=>{ const v=e.target.value; if(v.length>=4 && await sha(v)===DB.settings.secu.pin){ $("#lock").classList.remove("open"); lastAct=Date.now(); } });
-setInterval(()=>{ const d=+DB.settings.secu.delai; if(DB.settings.secu.pin && d && Date.now()-lastAct>d*60000 && !$("#lock").classList.contains("open")) lock(); },15000);
 
 /* ================= Démarrage ================= */
-load(); applyDisplay(); $("#ver").textContent=VERSION; render(); startTick(); lock();
-window.addEventListener("beforeunload",()=>{ try{ localStorage.setItem(STORE, JSON.stringify(DB)); }catch(e){} });
-if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+(async()=>{ await load(); applyDisplay(); $("#ver").textContent=VERSION; render(); startTick(); })();
+window.addEventListener("beforeunload",()=>{ if(ENV.tauri) save(); else { try{ localStorage.setItem(STORE, JSON.stringify(DB)); }catch(e){} } });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") save(); });
+if(!ENV.tauri && "serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>
