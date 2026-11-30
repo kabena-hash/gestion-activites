@@ -1,0 +1,24 @@
+{
+  "name": "greffier",
+  "version": "1.0.0",
+  "description": "Greffier : enregistrement de réunion, transcription hors ligne, compte rendu, procès-verbal et rapport",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "dev": "node scripts/vendor.mjs && tauri dev",
+    "build": "node scripts/vendor.mjs && tauri build",
+    "build:windows": "node scripts/vendor.mjs && tauri build --target x86_64-pc-windows-gnu"
+  },
+  "author": "P. Bendé André",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/newsreader": "^5.3.0",
+    "@huggingface/transformers": "4.3.2"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greffier</title>
+<meta name="description" content="Enregistrer une réunion, la transcrire, rédiger le compte rendu, le procès-verbal ou le rapport.">
+<link rel="icon" href="img/sceau.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<script>
+  try { const t = localStorage.getItem('greffier-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="sceau" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="2.2"/>
+    <circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.5 3"/>
+    <path d="M12 34 h4 l2.5 -7 l3 14 l3 -19 l3 20 l3 -13 l2.5 7 h15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M48 34 l6 -3.2 v6.4 z" fill="currentColor"/>
+  </symbol>
+</svg>
+
+<!-- Verrouillage -->
+<div id="verrou" class="verrou">
+  <form class="verrou-carte" id="form-verrou" autocomplete="off">
+    <svg class="sceau"><use href="#sceau"/></svg>
+    <h1>Greffier</h1>
+    <p class="devise" id="verrou-devise">Comptes rendus, procès-verbaux et rapports</p>
+    <div id="verrou-champs">
+      <input id="code" type="password" inputmode="numeric" placeholder="Code d'accès" aria-label="Code d'accès" autocomplete="off">
+      <input id="code2" type="password" inputmode="numeric" placeholder="Confirmer le code" aria-label="Confirmer le code" hidden style="margin-top:10px">
+    </div>
+    <p class="msg" id="verrou-msg" aria-live="polite"></p>
+    <button class="btn btn-plein" id="btn-creer" type="submit" hidden>Créer le coffre</button>
+    <p class="aide" id="verrou-aide" hidden>Ce code protège toutes vos séances : la base est chiffrée sur l'ordinateur. Choisissez au moins quatre caractères et gardez-le en lieu sûr ; sans lui, les données restent illisibles.</p>
+  </form>
+</div>
+
+<div id="app" class="app" hidden>
+  <aside class="registre">
+    <div class="marque">
+      <svg><use href="#sceau"/></svg>
+      <div><b>Greffier</b><small>Registre des séances</small></div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-rouge" id="btn-nouvelle-rec" title="Nouvelle séance et enregistrement (Ctrl+N)"></button>
+      <button class="btn btn-trait" id="btn-nouvelle-imp" title="Nouvelle séance à partir d'un fichier audio (Ctrl+O)"></button>
+    </div>
+    <div class="cherche"><span id="ico-cherche"></span><input id="filtre" type="search" placeholder="Rechercher une séance" aria-label="Rechercher une séance"></div>
+    <div class="titre-liste"><span>Séances</span><span id="nb-seances"></span></div>
+    <ol class="liste-seances" id="liste-seances"></ol>
+    <div class="registre-pied">
+      <button class="btn-icone" id="btn-reglages" title="Paramètres (Ctrl+,)"></button>
+      <button class="btn-icone" id="btn-guide" title="Guide d'utilisation (F1)"></button>
+      <button class="btn-icone" id="btn-theme" title="Mode clair ou sombre"></button>
+      <span style="flex:1"></span>
+      <button class="btn-icone" id="btn-verrou" title="Verrouiller (Ctrl+L)"></button>
+    </div>
+  </aside>
+
+  <main class="plan">
+    <div id="bandeau-org" class="bandeau" hidden>
+      <span>Indiquez le nom de votre organisation : il figure en tête de chaque document.</span>
+      <button class="btn btn-trait btn-petit" id="btn-bandeau-org">Renseigner</button>
+    </div>
+
+    <section id="accueil" class="accueil">
+      <h1>Chaque parole tenue en séance, <em>consignée</em> avec exactitude.</h1>
+      <p class="chapeau">Enregistrez la réunion ou importez son audio. Greffier transcrit sur votre ordinateur, vous aide à attribuer les interventions et rédige le compte rendu, le procès-verbal ou le rapport, prêt pour Word et PDF.</p>
+      <div class="portes">
+        <button class="porte" id="porte-rec"><span class="ico" id="ico-porte-rec"></span><b>Enregistrer une réunion</b><span>Captation en direct par le micro, transcription au fil de la séance.</span></button>
+        <button class="porte" id="porte-imp"><span class="ico" id="ico-porte-imp"></span><b>Importer un audio</b><span>Fichier MP3, M4A, WAV, OGG, OPUS ou note vocale WhatsApp.</span></button>
+      </div>
+      <div class="chemin">
+        <div><i>I.</i><b>Séance</b><span>Instance, date, participants, ordre du jour.</span></div>
+        <div><i>II.</i><b>Captation</b><span>Micro ou fichier, tours de parole, décisions marquées.</span></div>
+        <div><i>III.</i><b>Transcription</b><span>Relecture, orateurs, corrections, écoute.</span></div>
+        <div><i>IV.</i><b>Rédaction</b><span>Document rédigé, édité, exporté en Word ou PDF.</span></div>
+      </div>
+    </section>
+
+    <section id="seance" class="seance" hidden>
+      <header class="seance-tete">
+        <div class="ligne">
+          <input id="s-titre" class="titre-seance" placeholder="Intitulé de la réunion" aria-label="Intitulé de la réunion">
+          <span class="etat-sauve" id="etat-sauve"></span>
+          <button class="btn-icone" id="btn-suppr-seance" title="Supprimer la séance"></button>
+        </div>
+        <div class="meta-seance" id="meta-seance"></div>
+        <nav class="etapes" id="etapes">
+          <button data-vue="fiche"><i>I.</i> Séance</button>
+          <button data-vue="captation"><i>II.</i> Captation</button>
+          <button data-vue="transcription"><i>III.</i> Transcription <span class="compte" id="compte-seg"></span></button>
+          <button data-vue="redaction"><i>IV.</i> Rédaction</button>
+        </nav>
+      </header>
+      <div class="vues">
+        <div class="vue" data-vue="fiche" id="vue-fiche"></div>
+        <div class="vue" data-vue="captation" id="vue-captation"></div>
+        <div class="vue" data-vue="transcription" id="vue-transcription"></div>
+        <div class="vue" data-vue="redaction" id="vue-redaction"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="modal-root"></div>
+<div id="toasts" class="toasts"></div>
+<audio id="lecteur-audio" preload="metadata" hidden></audio>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

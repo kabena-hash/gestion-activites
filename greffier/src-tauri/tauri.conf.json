@@ -1,0 +1,44 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Greffier",
+  "version": "1.0.0",
+  "identifier": "ci.yamoussoukro.greffier",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Greffier",
+        "width": 1320,
+        "height": 860,
+        "minWidth": 980,
+        "minHeight": 640,
+        "center": true,
+        "useHttpsScheme": true,
+        "backgroundColor": "#F3EEE4"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob: asset: http://asset.localhost https://asset.localhost; font-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co https://*.xethub.hf.co",
+      "headers": {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "require-corp"
+      },
+      "assetProtocol": { "enable": true, "scope": ["$APPDATA/audio/**", "$APPLOCALDATA/audio/**"] }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico", "icons/icon.png"],
+    "publisher": "P. Bendé André",
+    "copyright": "Conception : P. Bendé André",
+    "shortDescription": "Comptes rendus et procès-verbaux de réunion",
+    "longDescription": "Enregistrement de réunion, transcription hors ligne, rédaction du compte rendu, du procès-verbal et du rapport, export Word et PDF.",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "languages": ["French"], "installMode": "currentUser" }
+    }
+  }
+}
