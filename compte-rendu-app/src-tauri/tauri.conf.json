@@ -23,7 +23,7 @@
     "shortDescription": "Compte Rendu de Réunion",
     "longDescription": "Préparation, conduite de séance et rédaction des comptes rendus et procès-verbaux de réunion.",
     "windows": {
-      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
       "nsis": { "languages": ["French"], "installMode": "currentUser" }
     },
     "android": { "minSdkVersion": 26 }
