@@ -97,20 +97,6 @@ textarea { resize: vertical; line-height: 1.55; }
 .segmente button { border: 0; background: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; color: var(--encre-2); font-size: 13px; }
 .segmente button.actif { background: var(--encre); color: var(--feuille); }
 
-/* ---------- Écran de verrouillage ---------- */
-.verrou { position: fixed; inset: 0; display: grid; place-items: center; background: var(--papier); z-index: 100; padding: 16px;
-  background-image: repeating-linear-gradient(0deg, transparent 0 31px, color-mix(in srgb, var(--filet) 55%, transparent) 31px 32px); }
-.verrou-carte { width: min(400px, 100%); background: var(--feuille); border: 1px solid var(--filet); border-radius: 10px; box-shadow: var(--ombre-page); padding: 38px 34px 28px; text-align: center; }
-.verrou-carte .sceau { width: 64px; height: 64px; margin: 0 auto 14px; color: var(--laterite); }
-.verrou-carte h1 { font: italic 500 38px/1 var(--serif); margin: 0; letter-spacing: -.01em; }
-.verrou-carte .devise { margin: 8px 0 26px; color: var(--encre-3); font-size: 13px; }
-.verrou-carte input { text-align: center; font: 500 22px var(--mono); letter-spacing: .4em; padding: 12px; }
-.verrou-carte input::placeholder { font: 400 15px var(--sans); letter-spacing: 0; }
-.verrou-carte .msg { min-height: 22px; margin: 12px 0 0; font-size: 13px; color: var(--encre-2); }
-.verrou-carte .msg.erreur { color: var(--laterite-f); }
-.verrou-carte .aide { font-size: 12.5px; color: var(--encre-3); margin-top: 16px; text-align: left; line-height: 1.5; }
-.verrou-carte .btn { width: 100%; justify-content: center; margin-top: 14px; }
-
 /* ---------- Structure ---------- */
 .app { display: grid; grid-template-columns: 280px 1fr; height: 100vh; }
 .registre { background: var(--papier-2); border-right: 1px solid var(--filet); display: flex; flex-direction: column; min-height: 0; }
@@ -159,6 +145,7 @@ textarea { resize: vertical; line-height: 1.55; }
 .seance { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .seance-tete { padding: 18px 28px 0; border-bottom: 1px solid var(--filet); background: var(--papier); }
 .seance-tete .ligne { display: flex; align-items: center; gap: 12px; }
+.btn-retour { display: none !important; }
 .titre-seance { font: 400 28px/1.2 var(--serif) !important; letter-spacing: -.01em; border: 0 !important; background: transparent !important; padding: 2px 0 !important; box-shadow: none !important; flex: 1; }
 .titre-seance::placeholder { color: var(--encre-3); font-style: italic; }
 .etat-sauve { font-size: 12px; color: var(--encre-3); white-space: nowrap; }
@@ -410,6 +397,37 @@ textarea { resize: vertical; line-height: 1.55; }
 }
 @media (max-width: 760px) {
   body { overflow: auto; }
+  .app.seance-ouverte .registre { display: none; }
+  .btn-retour { display: grid !important; margin-left: -8px; }
+  .seance-tete { padding: 12px 16px 0; }
+  .titre-seance { font-size: 22px !important; }
+  .etat-sauve { display: none; }
+  .vues, .vue { overflow: visible; }
+  .captation { display: flex; flex-direction: column; }
+  .ecoute { display: contents; }
+  .table-ecoute { order: 1; margin: 16px 16px 0; }
+  .colonne { order: 2; border-top: 0; padding: 16px; gap: 16px; }
+  .colonne .note-col { display: none; }
+  .import-zone { order: 3; margin: 0 16px; }
+  .ecoute > .progression { order: 3; margin: 12px 16px 0; }
+  .flux { order: 4; margin: 16px; }
+  .chrono { font-size: 44px; }
+  .chrono small { display: block; margin: 4px 0 0; font-size: 12px; }
+  .te-bas .micro-choix { margin-left: 0; max-width: none; flex: 1 1 100%; }
+  .btn-rec { width: 64px; height: 64px; }
+  .orateur { padding: 8px 13px 8px 8px; font-size: 14px; }
+  .marque-btn { padding: 12px; }
+  .lecteur { padding: 10px 16px; position: static; }
+  .lecteur .cherche-t { width: 100%; }
+  .segments { padding: 8px 16px 60px; }
+  .fiche { padding: 16px; }
+  .grille .c2, .grille .c3, .grille .c4 { grid-column: span 6; }
+  .pupitre { padding: 16px; border-right: 0; }
+  .table-travail { padding: 12px 0 40px; }
+  .barre-outils { overflow-x: auto; flex-wrap: nowrap; }
+  .accueil { padding: 28px 16px; }
+  .modal-corps { padding: 4px 16px 16px; }
+  .toast { max-width: calc(100vw - 32px); }
   .app { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
   .registre { max-height: 46vh; }
   .accueil .portes, .chemin { grid-template-columns: 1fr; }

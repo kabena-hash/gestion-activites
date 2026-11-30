@@ -6,7 +6,9 @@
     "vendor": "node scripts/vendor.mjs",
     "dev": "node scripts/vendor.mjs && tauri dev",
     "build": "node scripts/vendor.mjs && tauri build",
-    "build:windows": "node scripts/vendor.mjs && tauri build --target x86_64-pc-windows-gnu"
+    "build:windows": "node scripts/vendor.mjs && tauri build --target x86_64-pc-windows-gnu",
+    "tauri": "tauri",
+    "build:android": "node scripts/vendor.mjs && tauri android build --apk --target aarch64 armv7"
   },
   "author": "P. Bendé André",
   "license": "UNLICENSED",

@@ -26,11 +26,7 @@ function toU8(x) {
 }
 
 const tauriApi = {
-  status: () => inv('vault_status'),
-  create: (code) => inv('vault_create', { code }),
-  unlock: (code) => inv('vault_unlock', { code }),
-  lock: () => inv('vault_lock'),
-  changeCode: (old, nouveau) => inv('vault_change_code', { old, new: nouveau }),
+  open: () => inv('vault_open'),
   list: () => inv('seances_list'),
   get: (id) => inv('seance_get', { id }),
   save: (data) => inv('seance_save', { data }),
@@ -59,7 +55,7 @@ const tauriApi = {
   pickImage: async () => { const r = toU8(await inv('pick_image')); return r.length ? r : null; },
   openUrl: (url) => inv('open_url', { url }),
   backupTo: () => inv('backup_to'),
-  restoreFrom: (code = null, again = false) => inv('restore_from', { code, again }),
+  restoreFrom: () => inv('restore_from'),
   openBackups: () => inv('open_backups'),
   quit: () => inv('app_quit'),
   view: (action) => inv('view', { action }),
@@ -95,13 +91,7 @@ async function tx(store, mode, fn) {
 }
 const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 
-async function hashCode(code) {
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('greffier:' + code));
-  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
-}
-
 const recs = new Map();
-let unlocked = false;
 let picked = null;
 
 function wavHeader(dataLen) {
@@ -136,26 +126,7 @@ function download(name, bytes, mime) {
 }
 
 const webApi = {
-  async status() {
-    const h = await tx('kv', 'readonly', (s) => req(s.get('code')));
-    return { initialized: !!h, unlocked, version: '1.0.0', web: true };
-  },
-  async create(code) {
-    if (code.length < 4) throw err('COURT');
-    await tx('kv', 'readwrite', async (s) => s.put(await hashCode(code), 'code'));
-    unlocked = true;
-  },
-  async unlock(code) {
-    const want = await tx('kv', 'readonly', (s) => req(s.get('code')));
-    if (want !== (await hashCode(code))) throw err('CODE');
-    unlocked = true;
-  },
-  async lock() { unlocked = false; },
-  async changeCode(old, nouveau) {
-    await webApi.unlock(old);
-    const hc = await hashCode(nouveau);
-    await tx('kv', 'readwrite', (s) => s.put(hc, 'code'));
-  },
+  async open() { return { version: '1.0.0', web: true, mobile: /Android|iPhone/i.test(navigator.userAgent) }; },
   async list() {
     const all = await tx('seances', 'readonly', (s) => req(s.getAll()));
     return all.map((d) => ({ id: d.id, titre: d.titre || '', instance: d.instance || '', date: d.date || '', updated: d.updated, docs: Object.keys(d.documents || {}), duree: d.audio?.duree ?? null }))

@@ -1,6 +1,6 @@
 # Greffier 1.0.0
 
-Logiciel Windows pour consigner une réunion : enregistrement en direct ou import d'un fichier audio, transcription sur l'ordinateur, attribution des interventions, rédaction du compte rendu, du procès-verbal ou du rapport, édition sur page A4, export Word (.docx) et PDF.
+Logiciel Windows et application Android pour consigner une réunion : enregistrement en direct ou import d'un fichier audio, transcription sur l'ordinateur, attribution des interventions, rédaction du compte rendu, du procès-verbal ou du rapport, édition sur page A4, export Word (.docx) et PDF.
 
 Conception et maintenance : P. Bendé André, netweb@gmail.com
 
@@ -17,8 +17,8 @@ Conception et maintenance : P. Bendé André, netweb@gmail.com
 - **Éditeur A4** : styles, gras, italique, souligné, listes, alignements, tableaux, zones « à compléter » surlignées, actualisation de l'en-tête.
 - **Export Word** (A4, en-tête avec logo, titres, listes, tableaux, signatures, numéros de page) et **PDF** par l'impression.
 - **Relecture** du document par Claude ou ChatGPT.
-- **Sécurité** : base SQLite chiffrée par SQLCipher (AES-256), clé dérivée du code d'accès par Argon2id ; ouverture dès que le bon code est tapé ; verrouillage à l'inactivité.
-- **Sauvegardes** : copie chiffrée quotidienne (60 gardées), sauvegarde sur clé USB, restauration (y compris d'une sauvegarde faite avec un autre code ou sur un autre ordinateur).
+- **Ouverture directe**, sans code ni mot de passe. Base SQLite chiffrée par SQLCipher (AES-256) avec une clé aléatoire propre à l'appareil.
+- **Sauvegardes** : copie quotidienne (60 gardées), sauvegarde sur clé USB ou sur le téléphone, restauration sur n'importe quel appareil (téléphone vers ordinateur et inversement).
 - Menus Windows en français, guide intégré (F1), mode clair et sombre, instance unique.
 
 ## Installation
@@ -29,14 +29,22 @@ Conception et maintenance : P. Bendé André, netweb@gmail.com
 
 Installation par utilisateur, sans droits d'administrateur. WebView2 est présent sur Windows 10 et 11 ; sinon l'installateur le télécharge.
 
-Version portable : `Greffier.exe`, sans installation.
+Version portable : `Greffier.exe` et `WebView2Loader.dll` dans le même dossier, sans installation.
+
+## Installation Android
+
+1. Envoyer `Greffier-1.0.0.apk` sur le téléphone (WhatsApp, câble, carte mémoire) et l'ouvrir.
+2. Autoriser « Installer des applications inconnues » pour cette seule source.
+3. Au premier enregistrement, accepter l'accès au micro.
+
+Android 7 ou plus récent, processeur ARM 64 ou 32 bits. Pendant l'enregistrement, l'écran reste allumé ; brancher le téléphone pour une longue réunion. Modèle de transcription conseillé : Léger.
 
 ## Données
 
-Dossier : `%APPDATA%\ci.yamoussoukro.greffier\`
+Dossier Windows : `%APPDATA%\ci.yamoussoukro.greffier\` ; Android : dossier privé de l'application.
 
 - `greffier.db` : base chiffrée
-- `coffre.json` : sel de dérivation (non secret)
+- `coffre.json` : clé de la base, propre à l'appareil
 - `audio\` : enregistrements WAV des séances
 - `sauvegardes\` : copies quotidiennes `.greffier`
 
@@ -49,8 +57,11 @@ Prérequis : Node 18+, Rust stable, et pour Windows depuis Linux : `mingw-w64`, 
 ```
 npm install
 npm run build:windows      # installateur NSIS et exécutable Windows
+npm run build:android      # APK (Android SDK 35+, NDK 27, JDK 17 ou plus)
 npm run build              # version de la plateforme courante
 ```
+
+Signature Android : `signature/greffier.jks` et `signature/keystore.properties` (dans le zip des sources, hors dépôt). Les mises à jour de l'APK exigent cette même clé : la garder précieusement.
 
 Tests du cœur Rust : `cd src-tauri && cargo test --release`.
 

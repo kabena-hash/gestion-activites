@@ -1,9 +1,8 @@
-//! Coffre : base SQLite chiffrée par SQLCipher, clé dérivée du code d'accès par Argon2id.
+//! Coffre : base SQLite chiffrée par SQLCipher, clé aléatoire propre à l'appareil, sans code d'accès.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use argon2::{Algorithm, Argon2, Params, Version};
 use rand::RngCore;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -14,32 +13,26 @@ pub const BACKUPS_KEPT: usize = 60;
 
 #[derive(Serialize, Deserialize)]
 pub struct VaultFile {
-    pub salt: String,
+    pub key: String,
     pub v: u32,
 }
 
-pub fn derive_key(code: &str, salt: &[u8]) -> Result<[u8; 32], String> {
-    let params = Params::new(32 * 1024, 3, 1, Some(32)).map_err(|e| e.to_string())?;
-    let a = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
-    let mut out = [0u8; 32];
-    a.hash_password_into(code.as_bytes(), salt, &mut out).map_err(|e| e.to_string())?;
-    Ok(out)
+pub fn new_key() -> [u8; 32] {
+    let mut k = [0u8; 32];
+    rand::thread_rng().fill_bytes(&mut k);
+    k
 }
 
-pub fn new_salt() -> Vec<u8> {
-    let mut s = vec![0u8; 16];
-    rand::thread_rng().fill_bytes(&mut s);
-    s
-}
-
-pub fn read_vault(path: &Path) -> Option<VaultFile> {
+pub fn read_vault(path: &Path) -> Option<[u8; 32]> {
     let t = fs::read_to_string(path).ok()?;
-    serde_json::from_str(&t).ok()
+    let v: VaultFile = serde_json::from_str(&t).ok()?;
+    hex::decode(v.key).ok()?.try_into().ok()
 }
 
-pub fn write_vault(path: &Path, v: &VaultFile) -> Result<(), String> {
+pub fn write_vault(path: &Path, key: &[u8; 32]) -> Result<(), String> {
     let tmp = path.with_extension("tmp");
-    fs::write(&tmp, serde_json::to_vec(v).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let v = VaultFile { key: hex::encode(key), v: 2 };
+    fs::write(&tmp, serde_json::to_vec(&v).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 
@@ -53,7 +46,7 @@ pub fn open_db(path: &Path, key: &[u8; 32]) -> Result<Connection, String> {
     Ok(c)
 }
 
-pub fn migrate(c: &Connection, db_path: &Path, backups: &Path, salt: &[u8]) -> Result<(), String> {
+pub fn migrate(c: &Connection, db_path: &Path, backups: &Path, key: &[u8; 32]) -> Result<(), String> {
     c.execute_batch("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);")
         .map_err(|e| e.to_string())?;
     let v: i64 = c
@@ -63,7 +56,7 @@ pub fn migrate(c: &Connection, db_path: &Path, backups: &Path, salt: &[u8]) -> R
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
     if v > 0 && v < SCHEMA_VERSION {
-        copy_backup(db_path, backups, "avant-migration", salt)?;
+        copy_backup(db_path, backups, "avant-migration", key)?;
     }
     if v < 1 {
         c.execute_batch(
@@ -92,35 +85,40 @@ pub fn now() -> String {
     chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()
 }
 
-pub const MAGIC: &[u8; 8] = b"GRFSAV01";
+pub const MAGIC: &[u8; 8] = b"GRFSAV02";
 
-/// Écrit une sauvegarde : signature, sel du coffre, puis la base chiffrée telle quelle.
-pub fn write_backup(db_path: &Path, dst: &Path, salt: &[u8]) -> Result<(), String> {
+/// Sauvegarde : signature, clé, puis la base chiffrée. Elle se restaure sur tout appareil.
+pub fn backup_bytes(db_path: &Path, key: &[u8; 32]) -> Result<Vec<u8>, String> {
     let data = fs::read(db_path).map_err(|e| e.to_string())?;
-    let mut out = Vec::with_capacity(data.len() + 24);
+    let mut out = Vec::with_capacity(data.len() + 40);
     out.extend_from_slice(MAGIC);
-    out.extend_from_slice(salt);
+    out.extend_from_slice(key);
     out.extend_from_slice(&data);
+    Ok(out)
+}
+
+pub fn write_backup(db_path: &Path, dst: &Path, key: &[u8; 32]) -> Result<(), String> {
+    let out = backup_bytes(db_path, key)?;
     let tmp = dst.with_extension("part");
     fs::write(&tmp, out).map_err(|e| e.to_string())?;
     fs::rename(&tmp, dst).map_err(|e| e.to_string())
 }
 
-/// Lit une sauvegarde : retourne (sel éventuel, octets de la base).
-pub fn read_backup(src: &Path) -> Result<(Option<Vec<u8>>, Vec<u8>), String> {
-    let data = fs::read(src).map_err(|e| e.to_string())?;
-    if data.len() > 24 && &data[0..8] == MAGIC {
-        Ok((Some(data[8..24].to_vec()), data[24..].to_vec()))
+/// Lit une sauvegarde : retourne (clé, octets de la base).
+pub fn parse_backup(data: Vec<u8>) -> Result<([u8; 32], Vec<u8>), String> {
+    if data.len() > 40 && &data[0..8] == MAGIC {
+        let k: [u8; 32] = data[8..40].try_into().map_err(|_| "SAUVEGARDE".to_string())?;
+        Ok((k, data[40..].to_vec()))
     } else {
-        Ok((None, data))
+        Err("SAUVEGARDE".into())
     }
 }
 
-pub fn copy_backup(db_path: &Path, backups: &Path, label: &str, salt: &[u8]) -> Result<PathBuf, String> {
+pub fn copy_backup(db_path: &Path, backups: &Path, label: &str, key: &[u8; 32]) -> Result<PathBuf, String> {
     fs::create_dir_all(backups).map_err(|e| e.to_string())?;
     let name = format!("greffier-{}-{}.greffier", chrono::Local::now().format("%Y%m%d-%H%M%S"), label);
     let dst = backups.join(name);
-    write_backup(db_path, &dst, salt)?;
+    write_backup(db_path, &dst, key)?;
     prune(backups);
     Ok(dst)
 }
@@ -140,13 +138,13 @@ pub fn prune(backups: &Path) {
 }
 
 /// Copie quotidienne : une par jour, à l'ouverture.
-pub fn daily_backup(db_path: &Path, backups: &Path, salt: &[u8]) -> Result<(), String> {
+pub fn daily_backup(db_path: &Path, backups: &Path, key: &[u8; 32]) -> Result<(), String> {
     let today = chrono::Local::now().format("greffier-%Y%m%d-").to_string();
     let exists = fs::read_dir(backups)
         .map(|rd| rd.filter_map(|e| e.ok()).any(|e| e.file_name().to_string_lossy().starts_with(&today)))
         .unwrap_or(false);
     if !exists && db_path.exists() {
-        copy_backup(db_path, backups, "auto", salt)?;
+        copy_backup(db_path, backups, "auto", key)?;
     }
     Ok(())
 }
@@ -236,47 +234,46 @@ mod tests {
     use super::*;
 
     #[test]
-    fn create_open_wrong_key_crud_rekey() {
+    fn create_open_wrong_key_crud_backup() {
         let dir = std::env::temp_dir().join(format!("greffier-vault-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let db = dir.join("g.db");
         let bk = dir.join("b");
-        let salt = new_salt();
-        let k = derive_key("2468", &salt).unwrap();
+        let vp = dir.join("coffre.json");
+        let k = new_key();
+        write_vault(&vp, &k).unwrap();
+        assert_eq!(read_vault(&vp).unwrap(), k);
         {
             let c = open_db(&db, &k).unwrap();
-            migrate(&c, &db, &bk, &salt).unwrap();
+            migrate(&c, &db, &bk, &k).unwrap();
             save(&c, json!({"id":"s1","titre":"Conseil","date":"2026-11-30","instance":"CPP"})).unwrap();
             settings_set(&c, &json!({"organisation":"Paroisse X"})).unwrap();
         }
-        let bad = derive_key("1111", &salt).unwrap();
-        assert_eq!(open_db(&db, &bad).err().as_deref(), Some("CODE"));
+        assert_eq!(open_db(&db, &new_key()).err().as_deref(), Some("CODE"));
         let c = open_db(&db, &k).unwrap();
-        migrate(&c, &db, &bk, &salt).unwrap();
         assert_eq!(get(&c, "s1").unwrap()["titre"], "Conseil");
         assert_eq!(list(&c).unwrap().as_array().unwrap().len(), 1);
         assert_eq!(settings_get(&c).unwrap()["organisation"], "Paroisse X");
-        let k2 = derive_key("9999", &salt).unwrap();
-        c.execute_batch(&format!("PRAGMA rekey = \"x'{}'\";", hex::encode(k2))).unwrap();
         drop(c);
-        assert!(open_db(&db, &k).is_err());
-        let c = open_db(&db, &k2).unwrap();
-        delete(&c, "s1").unwrap();
-        assert!(get(&c, "s1").is_err());
-        drop(c);
-        daily_backup(&db, &bk, &salt).unwrap();
-        assert_eq!(fs::read_dir(&bk).unwrap().count(), 1);
-        daily_backup(&db, &bk, &salt).unwrap();
+        daily_backup(&db, &bk, &k).unwrap();
+        daily_backup(&db, &bk, &k).unwrap();
         assert_eq!(fs::read_dir(&bk).unwrap().count(), 1);
         let f = fs::read_dir(&bk).unwrap().next().unwrap().unwrap().path();
-        let (sl, bytes) = read_backup(&f).unwrap();
-        assert_eq!(sl.unwrap(), salt);
+        let (bkey, bytes) = parse_backup(fs::read(&f).unwrap()).unwrap();
+        assert_eq!(bkey, k);
+        // restauration sur un autre appareil : rechiffrement avec sa propre clé
         let rest = dir.join("r.db");
         fs::write(&rest, bytes).unwrap();
-        assert!(open_db(&rest, &k2).is_ok());
-        // la copie est chiffrée
-        let raw = fs::read(&db).unwrap();
-        assert!(!raw.starts_with(b"SQLite format 3"));
+        let c = open_db(&rest, &bkey).unwrap();
+        let k2 = new_key();
+        c.execute_batch(&format!("PRAGMA rekey = \"x'{}'\";", hex::encode(k2))).unwrap();
+        drop(c);
+        let c = open_db(&rest, &k2).unwrap();
+        assert_eq!(get(&c, "s1").unwrap()["titre"], "Conseil");
+        delete(&c, "s1").unwrap();
+        assert!(get(&c, "s1").is_err());
+        assert!(!fs::read(&db).unwrap().starts_with(b"SQLite format 3"));
+        assert!(parse_backup(b"autre chose".to_vec()).is_err());
         fs::remove_dir_all(&dir).ok();
     }
 }

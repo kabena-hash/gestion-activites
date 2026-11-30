@@ -3,7 +3,7 @@ mod vault;
 
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -11,19 +11,21 @@ use std::time::Instant;
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use tauri::ipc::{InvokeBody, Request, Response};
+#[cfg(desktop)]
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FilePath};
+use tauri_plugin_fs::FsExt;
 use tauri_plugin_opener::OpenerExt;
 
 #[derive(Default)]
 struct AppState {
     db: Mutex<Option<Connection>>,
     key: Mutex<Option<[u8; 32]>>,
-    salt: Mutex<Option<Vec<u8>>>,
-    picked_backup: Mutex<Option<PathBuf>>,
     recs: Mutex<HashMap<String, File>>,
     picked: Mutex<Option<PathBuf>>,
+    picked_name: Mutex<String>,
+    #[cfg_attr(mobile, allow(dead_code))]
     zoom: Mutex<f64>,
     last_close: Mutex<Option<Instant>>,
 }
@@ -98,86 +100,42 @@ fn body<'a>(req: &'a Request<'_>) -> R<&'a [u8]> {
 
 // ---------- Coffre ----------
 
-#[tauri::command]
-fn vault_status(app: AppHandle, st: State<AppState>) -> R<Value> {
-    let init = vault_path(&app)?.exists() && db_path(&app)?.exists();
-    let unlocked = st.db.lock().map(|g| g.is_some()).unwrap_or(false);
-    Ok(json!({ "initialized": init, "unlocked": unlocked, "version": env!("CARGO_PKG_VERSION") }))
-}
-
-fn finish_open(app: &AppHandle, st: &State<AppState>, c: Connection, key: [u8; 32], salt: Vec<u8>) -> R<()> {
+/// Ouvre la base, ou la crée au premier lancement. Aucun code d'accès.
+fn ensure_open(app: &AppHandle, st: &State<AppState>) -> R<()> {
+    if st.db.lock().map_err(|_| "VERROU")?.is_some() {
+        return Ok(());
+    }
+    let vp = vault_path(app)?;
     let dbp = db_path(app)?;
+    let key = match vault::read_vault(&vp) {
+        Some(k) => k,
+        None => {
+            if dbp.exists() {
+                // base d'une version précédente protégée par code : mise de côté, jamais effacée
+                let _ = fs::rename(&dbp, dbp.with_extension(format!("ancienne-{}.db", chrono::Local::now().format("%Y%m%d%H%M%S"))));
+            }
+            let k = vault::new_key();
+            vault::write_vault(&vp, &k)?;
+            k
+        }
+    };
+    let c = vault::open_db(&dbp, &key)?;
     let bk = backups_dir(app)?;
-    vault::migrate(&c, &dbp, &bk, &salt)?;
+    vault::migrate(&c, &dbp, &bk, &key)?;
     *st.db.lock().map_err(|_| "VERROU")? = Some(c);
     *st.key.lock().map_err(|_| "VERROU")? = Some(key);
-    let _ = vault::daily_backup(&dbp, &bk, &salt);
-    *st.salt.lock().map_err(|_| "VERROU")? = Some(salt);
+    let _ = vault::daily_backup(&dbp, &bk, &key);
     Ok(())
 }
 
-fn cur_salt(st: &State<AppState>) -> R<Vec<u8>> {
-    st.salt.lock().map_err(|_| "VERROU")?.clone().ok_or_else(|| "VERROUILLE".to_string())
+fn cur_key(st: &State<AppState>) -> R<[u8; 32]> {
+    st.key.lock().map_err(|_| "VERROU")?.ok_or_else(|| "FERME".to_string())
 }
 
 #[tauri::command]
-fn vault_create(app: AppHandle, st: State<AppState>, code: String) -> R<()> {
-    if code.chars().count() < 4 {
-        return Err("COURT".into());
-    }
-    let vp = vault_path(&app)?;
-    let dbp = db_path(&app)?;
-    if vp.exists() && dbp.exists() {
-        return Err("EXISTE".into());
-    }
-    let _ = fs::remove_file(&dbp);
-    let salt = vault::new_salt();
-    let key = vault::derive_key(&code, &salt)?;
-    let c = vault::open_db(&dbp, &key)?;
-    vault::write_vault(&vp, &vault::VaultFile { salt: hex::encode(&salt), v: 1 })?;
-    finish_open(&app, &st, c, key, salt)
-}
-
-#[tauri::command]
-fn vault_unlock(app: AppHandle, st: State<AppState>, code: String) -> R<()> {
-    let vf = vault::read_vault(&vault_path(&app)?).ok_or("ABSENT")?;
-    let salt = hex::decode(&vf.salt).map_err(|e| e.to_string())?;
-    let key = vault::derive_key(&code, &salt)?;
-    let c = vault::open_db(&db_path(&app)?, &key)?;
-    finish_open(&app, &st, c, key, salt)
-}
-
-#[tauri::command]
-fn vault_lock(st: State<AppState>) -> R<()> {
-    *st.db.lock().map_err(|_| "VERROU")? = None;
-    *st.key.lock().map_err(|_| "VERROU")? = None;
-    *st.salt.lock().map_err(|_| "VERROU")? = None;
-    Ok(())
-}
-
-#[tauri::command]
-fn vault_change_code(app: AppHandle, st: State<AppState>, old: String, new: String) -> R<()> {
-    if new.chars().count() < 4 {
-        return Err("COURT".into());
-    }
-    let vp = vault_path(&app)?;
-    let vf = vault::read_vault(&vp).ok_or("ABSENT")?;
-    let salt = hex::decode(&vf.salt).map_err(|e| e.to_string())?;
-    let old_key = vault::derive_key(&old, &salt)?;
-    if st.key.lock().map_err(|_| "VERROU")?.as_ref() != Some(&old_key) {
-        return Err("CODE".into());
-    }
-    let dbp = db_path(&app)?;
-    vault::copy_backup(&dbp, &backups_dir(&app)?, "avant-changement-code", &salt)?;
-    let nsalt = vault::new_salt();
-    let nkey = vault::derive_key(&new, &nsalt)?;
-    with_db(&st, |c| {
-        c.execute_batch(&format!("PRAGMA rekey = \"x'{}'\";", hex::encode(nkey))).map_err(|e| e.to_string())
-    })?;
-    vault::write_vault(&vp, &vault::VaultFile { salt: hex::encode(&nsalt), v: 1 })?;
-    *st.key.lock().map_err(|_| "VERROU")? = Some(nkey);
-    *st.salt.lock().map_err(|_| "VERROU")? = Some(nsalt);
-    Ok(())
+fn vault_open(app: AppHandle, st: State<AppState>) -> R<Value> {
+    ensure_open(&app, &st)?;
+    Ok(json!({ "version": env!("CARGO_PKG_VERSION"), "mobile": cfg!(mobile) }))
 }
 
 // ---------- Séances ----------
@@ -246,10 +204,11 @@ fn pick_audio_file(app: AppHandle, st: State<AppState>) -> R<Option<Value>> {
         .add_filter("Audio", &["mp3", "m4a", "aac", "wav", "ogg", "opus", "oga", "flac", "webm", "mp4", "amr", "3gp", "wma"])
         .blocking_pick_file();
     let Some(fp) = f else { return Ok(None) };
-    let p = fp.into_path().map_err(|e| e.to_string())?;
-    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = fp_name(&fp);
+    let p = fp_local(&app, fp, &name)?;
     let size = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
     *st.picked.lock().map_err(|_| "VERROU")? = Some(p);
+    *st.picked_name.lock().map_err(|_| "VERROU")? = name.clone();
     Ok(Some(json!({ "name": name, "size": size })))
 }
 
@@ -318,9 +277,53 @@ fn audio_export(app: AppHandle, id: String, name: String) -> R<Option<String>> {
     else {
         return Ok(None);
     };
-    let dst = dst.into_path().map_err(|e| e.to_string())?;
-    fs::copy(src, &dst).map_err(|e| e.to_string())?;
-    Ok(Some(dst.to_string_lossy().into_owned()))
+    let data = fs::read(src).map_err(|e| e.to_string())?;
+    Ok(Some(fp_write(&app, dst, &data)?))
+}
+
+// ---------- Fichiers (chemins Windows ou documents Android) ----------
+
+fn fp_write(app: &AppHandle, fp: FilePath, data: &[u8]) -> R<String> {
+    let label = fp.to_string();
+    let mut o = tauri_plugin_fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    let mut f = app.fs().open(fp, o).map_err(|e| e.to_string())?;
+    f.write_all(data).map_err(|e| e.to_string())?;
+    f.flush().map_err(|e| e.to_string())?;
+    Ok(label)
+}
+
+fn fp_read(app: &AppHandle, fp: FilePath) -> R<Vec<u8>> {
+    let mut o = tauri_plugin_fs::OpenOptions::new();
+    o.read(true);
+    let mut f = app.fs().open(fp, o).map_err(|e| e.to_string())?;
+    let mut v = Vec::new();
+    f.read_to_end(&mut v).map_err(|e| e.to_string())?;
+    Ok(v)
+}
+
+fn fp_name(fp: &FilePath) -> String {
+    match fp {
+        FilePath::Path(p) => p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        FilePath::Url(u) => pct_decode(u.path_segments().and_then(|mut s| s.next_back()).unwrap_or("audio")).rsplit(['/', ':']).next().unwrap_or("audio").to_string(),
+    }
+}
+
+/// Une copie locale du fichier choisi (indispensable sur Android, où le fichier est un document partagé).
+fn fp_local(app: &AppHandle, fp: FilePath, name: &str) -> R<PathBuf> {
+    match fp {
+        FilePath::Path(p) => Ok(p),
+        url => {
+            let ext = name.rsplit('.').next().filter(|e| e.len() <= 5 && *e != name).unwrap_or("audio").to_lowercase();
+            let dst = data_dir(app)?.join(format!("import.{ext}"));
+            let mut o = tauri_plugin_fs::OpenOptions::new();
+            o.read(true);
+            let mut src = app.fs().open(url, o).map_err(|e| e.to_string())?;
+            let mut out = File::create(&dst).map_err(|e| e.to_string())?;
+            std::io::copy(&mut src, &mut out).map_err(|e| e.to_string())?;
+            Ok(dst)
+        }
+    }
 }
 
 // ---------- Fichiers ----------
@@ -335,9 +338,7 @@ fn save_file(app: AppHandle, request: Request) -> R<Option<String>> {
     else {
         return Ok(None);
     };
-    let dst = dst.into_path().map_err(|e| e.to_string())?;
-    fs::write(&dst, data).map_err(|e| e.to_string())?;
-    Ok(Some(dst.to_string_lossy().into_owned()))
+    Ok(Some(fp_write(&app, dst, data)?))
 }
 
 #[tauri::command]
@@ -345,12 +346,11 @@ fn pick_image(app: AppHandle) -> R<Response> {
     let Some(f) = app.dialog().file().add_filter("Image", &["png", "jpg", "jpeg"]).blocking_pick_file() else {
         return Ok(Response::new(Vec::new()));
     };
-    let p = f.into_path().map_err(|e| e.to_string())?;
-    let meta = fs::metadata(&p).map_err(|e| e.to_string())?;
-    if meta.len() > 3 * 1024 * 1024 {
+    let data = fp_read(&app, f)?;
+    if data.len() > 3 * 1024 * 1024 {
         return Err("IMAGE_LOURDE".into());
     }
-    Ok(Response::new(fs::read(p).map_err(|e| e.to_string())?))
+    Ok(Response::new(data))
 }
 
 #[tauri::command]
@@ -370,58 +370,37 @@ fn backup_to(app: AppHandle, st: State<AppState>) -> R<Option<String>> {
     let Some(dst) = app
         .dialog()
         .file()
-        .set_title("Sauvegarder la base (clé USB ou autre dossier)")
+        .set_title("Sauvegarder la base (clé USB, carte mémoire ou autre dossier)")
         .set_file_name(&name)
         .add_filter("Sauvegarde Greffier", &["greffier"])
         .blocking_save_file()
     else {
         return Ok(None);
     };
-    let dst = dst.into_path().map_err(|e| e.to_string())?;
-    let salt = cur_salt(&st)?;
-    let _g = st.db.lock().map_err(|_| "VERROU")?;
-    vault::write_backup(&db_path(&app)?, &dst, &salt)?;
-    Ok(Some(dst.to_string_lossy().into_owned()))
+    let key = cur_key(&st)?;
+    let bytes = {
+        let _g = st.db.lock().map_err(|_| "VERROU")?;
+        vault::backup_bytes(&db_path(&app)?, &key)?
+    };
+    Ok(Some(fp_write(&app, dst, &bytes)?))
 }
 
-/// Restaure une sauvegarde. Sans code, essaie le code actuel ; sinon le code donné (celui de la sauvegarde).
-/// `again` reprend le fichier déjà choisi. La base restaurée est rechiffrée avec le code actuel.
+/// Restaure une sauvegarde faite sur cet appareil ou sur un autre ; elle est rechiffrée avec la clé de cet appareil.
 #[tauri::command]
-fn restore_from(app: AppHandle, st: State<AppState>, code: Option<String>, again: bool) -> R<Option<String>> {
-    let key = st.key.lock().map_err(|_| "VERROU")?.ok_or("VERROUILLE")?;
-    let salt = cur_salt(&st)?;
-    let src = if again {
-        st.picked_backup.lock().map_err(|_| "VERROU")?.clone().ok_or("AUCUN_FICHIER")?
-    } else {
-        let Some(src) = app
-            .dialog()
-            .file()
-            .set_title("Restaurer une sauvegarde")
-            .add_filter("Sauvegarde Greffier", &["greffier", "db"])
-            .blocking_pick_file()
-        else {
-            return Ok(None);
-        };
-        let p = src.into_path().map_err(|e| e.to_string())?;
-        *st.picked_backup.lock().map_err(|_| "VERROU")? = Some(p.clone());
-        p
+fn restore_from(app: AppHandle, st: State<AppState>) -> R<Option<String>> {
+    let key = cur_key(&st)?;
+    let Some(src) = app.dialog().file().set_title("Restaurer une sauvegarde").blocking_pick_file() else {
+        return Ok(None);
     };
-    let (bsalt, bytes) = vault::read_backup(&src)?;
-    let bkey = match (&code, &bsalt) {
-        (Some(c), Some(bs)) => vault::derive_key(c, bs)?,
-        (Some(c), None) => vault::derive_key(c, &salt)?,
-        (None, Some(bs)) if bs != &salt => return Err("CODE_SAUVEGARDE".into()),
-        _ => key,
-    };
-    let dir = data_dir(&app)?;
-    let tmp = dir.join("restauration.tmp");
+    let label = src.to_string();
+    let (bkey, bytes) = vault::parse_backup(fp_read(&app, src)?)?;
+    let tmp = data_dir(&app)?.join("restauration.tmp");
     fs::write(&tmp, &bytes).map_err(|e| e.to_string())?;
-    let opened = vault::open_db(&tmp, &bkey);
-    let c = match opened {
+    let c = match vault::open_db(&tmp, &bkey) {
         Ok(c) => c,
         Err(_) => {
             let _ = fs::remove_file(&tmp);
-            return Err("CODE_SAUVEGARDE".into());
+            return Err("SAUVEGARDE".into());
         }
     };
     if bkey != key {
@@ -429,15 +408,16 @@ fn restore_from(app: AppHandle, st: State<AppState>, code: Option<String>, again
     }
     drop(c);
     let dbp = db_path(&app)?;
+    let bk = backups_dir(&app)?;
     let mut g = st.db.lock().map_err(|_| "VERROU")?;
     *g = None;
-    vault::copy_backup(&dbp, &backups_dir(&app)?, "avant-restauration", &salt)?;
+    vault::copy_backup(&dbp, &bk, "avant-restauration", &key)?;
     fs::rename(&tmp, &dbp).or_else(|_| fs::copy(&tmp, &dbp).map(|_| ())).map_err(|e| e.to_string())?;
     let _ = fs::remove_file(&tmp);
     let c = vault::open_db(&dbp, &key)?;
-    vault::migrate(&c, &dbp, &backups_dir(&app)?, &salt)?;
+    vault::migrate(&c, &dbp, &bk, &key)?;
     *g = Some(c);
-    Ok(Some(src.to_string_lossy().into_owned()))
+    Ok(Some(label))
 }
 
 #[tauri::command]
@@ -457,6 +437,12 @@ fn view(app: AppHandle, st: State<AppState>, action: String) -> R<()> {
     apply_view(&w, &st, &action)
 }
 
+#[cfg(mobile)]
+fn apply_view(_w: &WebviewWindow, _st: &State<AppState>, _action: &str) -> R<()> {
+    Ok(())
+}
+
+#[cfg(desktop)]
 fn apply_view(w: &WebviewWindow, st: &State<AppState>, action: &str) -> R<()> {
     let mut z = st.zoom.lock().map_err(|_| "VERROU")?;
     if *z == 0.0 {
@@ -481,6 +467,7 @@ fn send_menu(app: &AppHandle, id: &str) {
     }
 }
 
+#[cfg(desktop)]
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, label: &str, acc: Option<&str>| MenuItem::with_id(app, id, label, true, acc);
     let fichier = Submenu::with_items(
@@ -496,7 +483,6 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &item("dossier-sauvegardes", "Dossier des sauvegardes", None)?,
             &PredefinedMenuItem::separator(app)?,
             &item("imprimer", "Imprimer le document…", Some("CmdOrCtrl+P"))?,
-            &item("verrouiller", "Verrouiller", Some("CmdOrCtrl+L"))?,
             &PredefinedMenuItem::separator(app)?,
             &item("quitter", "Quitter", Some("CmdOrCtrl+Q"))?,
         ],
@@ -541,31 +527,38 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
-        }))
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+    }));
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_fs::init())
         .manage(AppState::default())
         .setup(|app| {
-            let menu = build_menu(app.handle())?;
-            app.set_menu(menu)?;
-            app.on_menu_event(|app, ev| {
-                let id = ev.id().0.as_str();
-                match id {
-                    "zoom-plus" | "zoom-moins" | "zoom-normal" | "plein-ecran" => {
-                        if let Some(w) = app.get_webview_window("main") {
-                            let st = app.state::<AppState>();
-                            let _ = apply_view(&w, &st, id);
+            #[cfg(desktop)]
+            {
+                let menu = build_menu(app.handle())?;
+                app.set_menu(menu)?;
+                app.on_menu_event(|app, ev| {
+                    let id = ev.id().0.as_str();
+                    match id {
+                        "zoom-plus" | "zoom-moins" | "zoom-normal" | "plein-ecran" => {
+                            if let Some(w) = app.get_webview_window("main") {
+                                let st = app.state::<AppState>();
+                                let _ = apply_view(&w, &st, id);
+                            }
                         }
+                        _ => send_menu(app, id),
                     }
-                    _ => send_menu(app, id),
-                }
-            });
+                });
+            }
+            let _ = app;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -582,11 +575,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            vault_status,
-            vault_create,
-            vault_unlock,
-            vault_lock,
-            vault_change_code,
+            vault_open,
             seances_list,
             seance_get,
             seance_save,

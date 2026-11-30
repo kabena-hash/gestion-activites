@@ -150,6 +150,18 @@ export function toast(msg, kind = 'info', ms = 3600) {
   setTimeout(() => { t.classList.remove('visible'); setTimeout(() => t.remove(), 400); }, ms);
 }
 
+// Fenêtres ouvertes, pour le bouton Retour (Android) et l'historique du navigateur.
+const PILE = [];
+let retoursAttendus = 0;
+window.addEventListener('popstate', () => {
+  if (retoursAttendus > 0) { retoursAttendus--; return; }
+  const top = PILE[PILE.length - 1];
+  if (top) top(null, true);
+  else if (window.__retour) window.__retour();
+});
+
+export function fermerTout() { while (PILE.length) PILE[PILE.length - 1](null); }
+
 /** Fenêtre modale. Retourne { el, close, done } ; done est une promesse résolue à la fermeture. */
 export function modal({ title, body, actions = [], wide = false, onClose, className = '' }) {
   const root = document.getElementById('modal-root');
@@ -157,7 +169,12 @@ export function modal({ title, body, actions = [], wide = false, onClose, classN
   const done = new Promise((r) => (resolve = r));
   const prev = document.activeElement;
   const box = h('div', { class: `modal ${wide ? 'modal-large' : ''} ${className}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
-  const close = (val) => {
+  let closed = false;
+  const close = (val, parRetour = false) => {
+    if (closed) return;
+    closed = true;
+    PILE.splice(PILE.indexOf(close), 1);
+    if (!parRetour) { retoursAttendus++; try { history.back(); } catch { retoursAttendus--; } }
     overlay.classList.remove('visible');
     setTimeout(() => overlay.remove(), 220);
     document.removeEventListener('keydown', onKey, true);
@@ -178,6 +195,9 @@ export function modal({ title, body, actions = [], wide = false, onClose, classN
   box.append(head, content, foot || '');
   const overlay = h('div', { class: 'voile', onmousedown: (e) => { if (e.target === overlay) close(null); } }, box);
   root.append(overlay);
+  // Le bouton Retour du téléphone ferme d'abord la fenêtre ouverte.
+  try { history.pushState({ greffier: 'fenetre' }, ''); } catch {}
+  PILE.push(close);
   document.addEventListener('keydown', onKey, true);
   requestAnimationFrame(() => overlay.classList.add('visible'));
   setTimeout(() => { const f = box.querySelector('[autofocus], input, textarea, select, .btn-plein'); f && f.focus(); }, 60);

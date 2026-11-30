@@ -5,12 +5,17 @@ export const GUIDE = `
 <p>Le travail suit quatre étapes, visibles en haut de chaque séance : <b>I. Séance</b>, <b>II. Captation</b>, <b>III. Transcription</b>, <b>IV. Rédaction</b>.</p>
 
 <h3>Installation</h3>
-<p>Lancez <b>Greffier-Installation-1.0.0.exe</b>. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur <b>Informations complémentaires</b> puis <b>Exécuter quand même</b>. Pour un fichier reçu par Internet : clic droit, <b>Propriétés</b>, cochez <b>Débloquer</b>. Greffier s'installe pour votre compte, sans droits d'administrateur, et crée un raccourci dans le menu Démarrer.</p>
+<p>Lancez <b>Greffier-Installation-1.0.0.exe</b>. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur <b>Informations complémentaires</b> puis <b>Exécuter quand même</b>. Pour un fichier reçu par Internet : clic droit, <b>Propriétés</b>, cochez <b>Débloquer</b>. Sur ordinateur, Greffier s'installe pour votre compte, sans droits d'administrateur, et crée un raccourci dans le menu Démarrer.</p>
 <p>La version portable se lance directement, sans installation : le fichier <b>Greffier.exe</b> suffit.</p>
 
-<h3>Première ouverture et code d'accès</h3>
-<p>Au premier lancement, choisissez un code d'accès d'au moins quatre caractères. Ce code chiffre la base (AES-256) : sans lui, les séances restent illisibles. Ensuite, Greffier s'ouvre dès que le bon code est tapé, sans clic.</p>
-<p>Le verrouillage automatique se règle dans <b>Paramètres › Sécurité</b>. Il ne se déclenche jamais pendant un enregistrement ou une transcription. <b>Ctrl+L</b> verrouille à tout moment.</p>
+<h3>Sur le téléphone Android</h3>
+<p>Envoyez <b>Greffier-1.0.0.apk</b> sur le téléphone (WhatsApp, câble ou carte mémoire), ouvrez-le et autorisez « Installer des applications inconnues » pour cette seule source. Au premier enregistrement, Android demande l'accès au micro : acceptez.</p>
+<p>Pendant l'enregistrement, l'écran reste allumé : un écran éteint couperait le micro. Branchez le téléphone pour une longue réunion. Le bouton Retour ferme d'abord la fenêtre ouverte.</p>
+<p>Sur téléphone, choisissez le modèle <b>Léger</b> (réglage par défaut) : la transcription en direct suit mieux la parole. Pour une précision supérieure, retranscrivez après la séance avec le modèle Équilibré.</p>
+<p>Pour passer une séance du téléphone à l'ordinateur : <b>Paramètres › Sauvegarde › Sauvegarder</b> sur le téléphone, envoyez le fichier <b>.greffier</b> à l'ordinateur, puis <b>Fichier › Restaurer</b>. Pour un simple audio, utilisez <b>Transcription › Exporter › Audio</b> puis importez-le sur l'ordinateur.</p>
+
+<h3>Ouverture et confidentialité</h3>
+<p>Greffier s'ouvre directement, sans code ni mot de passe. La base reste chiffrée sur l'appareil (AES-256) avec une clé propre à cet appareil ; la protection de l'ordinateur ou du téléphone (session Windows, verrouillage de l'écran) protège l'accès.</p>
 
 <h3>Paramètres de l'organisation</h3>
 <p>Dans <b>Paramètres › Organisation</b>, indiquez le nom (paroisse, service, institution), la ligne secondaire (diocèse, direction), l'adresse, le contact, la ville de la formule « Fait à » et le logo. Ces éléments composent l'en-tête de chaque document.</p>
@@ -74,13 +79,13 @@ export const GUIDE = `
 <p><b>Copier le texte</b> : le document se colle dans un courriel, WhatsApp ou un autre logiciel.</p>
 
 <h3>Sauvegarde et restauration</h3>
-<p>Une copie chiffrée de la base se fait chaque jour à l'ouverture ; les soixante dernières sont gardées (<b>Fichier › Dossier des sauvegardes</b>). <b>Fichier › Sauvegarder la base sur une clé USB</b> produit une copie à emporter. <b>Fichier › Restaurer</b> remplace la base par une sauvegarde ouverte avec le code actuel ; une copie de la base actuelle est faite avant.</p>
+<p>Une copie de la base se fait chaque jour à l'ouverture ; les soixante dernières sont gardées (<b>Fichier › Dossier des sauvegardes</b>). <b>Fichier › Sauvegarder la base sur une clé USB</b> produit une copie à emporter. <b>Fichier › Restaurer</b> remplace la base par une sauvegarde, faite sur cet appareil ou sur un autre ; une copie de la base actuelle est faite avant. Gardez les sauvegardes en lieu sûr : elles s'ouvrent sur n'importe quel appareil où Greffier est installé.</p>
 <p>Les fichiers audio restent dans le dossier de données de Greffier. Pour garder l'audio d'une séance ailleurs : <b>Transcription › Exporter › Audio</b>.</p>
 
 <h3>Raccourcis</h3>
 <ul>
 <li><b>Ctrl+N</b> nouvelle séance et enregistrement ; <b>Ctrl+O</b> importer un audio</li>
-<li><b>Ctrl+P</b> imprimer ou PDF ; <b>Ctrl+L</b> verrouiller ; <b>F1</b> ce guide ; <b>F11</b> plein écran</li>
+<li><b>Ctrl+P</b> imprimer ou PDF ; <b>F1</b> ce guide ; <b>F11</b> plein écran</li>
 <li>Pendant l'enregistrement : <b>1 à 9</b> orateur, <b>→</b> point suivant, <b>←</b> point précédent, <b>D</b> décision, <b>A</b> action, <b>V</b> vote, <b>N</b> à retenir, <b>Espace</b> pause</li>
 <li><b>Ctrl+= / Ctrl+- / Ctrl+0</b> agrandir, réduire, taille normale</li>
 </ul>
@@ -90,6 +95,6 @@ export const GUIDE = `
 <p><b>La transcription ne démarre pas.</b> Au premier usage, le modèle se télécharge : vérifiez la connexion. Ensuite, aucune connexion n'est nécessaire.</p>
 <p><b>La transcription est lente.</b> Choisissez le modèle Léger, ou laissez la transcription se terminer après la séance. Le calcul par carte graphique accélère nettement.</p>
 <p><b>Les noms propres sont mal écrits.</b> Corrigez-les dans la transcription, ou laissez Claude et ChatGPT les harmoniser : la liste des participants leur est transmise.</p>
-<p><b>J'ai oublié le code d'accès.</b> La base reste chiffrée et illisible. Gardez le code en lieu sûr, par exemple sous enveloppe scellée.</p>
-<p><b>Changer d'ordinateur.</b> Sauvegardez la base sur une clé USB, installez Greffier sur le nouvel ordinateur, créez un code identique, puis restaurez la sauvegarde.</p>
+<p><b>Changer d'ordinateur ou de téléphone.</b> Sauvegardez la base, installez Greffier sur le nouvel appareil, puis restaurez la sauvegarde.</p>
+<p><b>Le micro du téléphone s'arrête.</b> Gardez Greffier au premier plan, écran allumé ; un appel téléphonique interrompt aussi la captation. Relancez l'enregistrement : Greffier poursuit à la suite.</p>
 `;

@@ -21,23 +21,7 @@
   </symbol>
 </svg>
 
-<!-- Verrouillage -->
-<div id="verrou" class="verrou">
-  <form class="verrou-carte" id="form-verrou" autocomplete="off">
-    <svg class="sceau"><use href="#sceau"/></svg>
-    <h1>Greffier</h1>
-    <p class="devise" id="verrou-devise">Comptes rendus, procès-verbaux et rapports</p>
-    <div id="verrou-champs">
-      <input id="code" type="password" inputmode="numeric" placeholder="Code d'accès" aria-label="Code d'accès" autocomplete="off">
-      <input id="code2" type="password" inputmode="numeric" placeholder="Confirmer le code" aria-label="Confirmer le code" hidden style="margin-top:10px">
-    </div>
-    <p class="msg" id="verrou-msg" aria-live="polite"></p>
-    <button class="btn btn-plein" id="btn-creer" type="submit" hidden>Créer le coffre</button>
-    <p class="aide" id="verrou-aide" hidden>Ce code protège toutes vos séances : la base est chiffrée sur l'ordinateur. Choisissez au moins quatre caractères et gardez-le en lieu sûr ; sans lui, les données restent illisibles.</p>
-  </form>
-</div>
-
-<div id="app" class="app" hidden>
+<div id="app" class="app">
   <aside class="registre">
     <div class="marque">
       <svg><use href="#sceau"/></svg>
@@ -54,8 +38,6 @@
       <button class="btn-icone" id="btn-reglages" title="Paramètres (Ctrl+,)"></button>
       <button class="btn-icone" id="btn-guide" title="Guide d'utilisation (F1)"></button>
       <button class="btn-icone" id="btn-theme" title="Mode clair ou sombre"></button>
-      <span style="flex:1"></span>
-      <button class="btn-icone" id="btn-verrou" title="Verrouiller (Ctrl+L)"></button>
     </div>
   </aside>
 
@@ -67,7 +49,7 @@
 
     <section id="accueil" class="accueil">
       <h1>Chaque parole tenue en séance, <em>consignée</em> avec exactitude.</h1>
-      <p class="chapeau">Enregistrez la réunion ou importez son audio. Greffier transcrit sur votre ordinateur, vous aide à attribuer les interventions et rédige le compte rendu, le procès-verbal ou le rapport, prêt pour Word et PDF.</p>
+      <p class="chapeau">Enregistrez la réunion ou importez son audio. Greffier transcrit sur votre ordinateur ou votre téléphone, vous aide à attribuer les interventions et rédige le compte rendu, le procès-verbal ou le rapport, prêt pour Word et PDF.</p>
       <div class="portes">
         <button class="porte" id="porte-rec"><span class="ico" id="ico-porte-rec"></span><b>Enregistrer une réunion</b><span>Captation en direct par le micro, transcription au fil de la séance.</span></button>
         <button class="porte" id="porte-imp"><span class="ico" id="ico-porte-imp"></span><b>Importer un audio</b><span>Fichier MP3, M4A, WAV, OGG, OPUS ou note vocale WhatsApp.</span></button>
@@ -83,6 +65,7 @@
     <section id="seance" class="seance" hidden>
       <header class="seance-tete">
         <div class="ligne">
+          <button class="btn-icone btn-retour" id="btn-retour" title="Retour aux séances" aria-label="Retour aux séances"></button>
           <input id="s-titre" class="titre-seance" placeholder="Intitulé de la réunion" aria-label="Intitulé de la réunion">
           <span class="etat-sauve" id="etat-sauve"></span>
           <button class="btn-icone" id="btn-suppr-seance" title="Supprimer la séance"></button>

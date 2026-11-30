@@ -1,5 +1,5 @@
 // Greffier : contrôleur de l'interface.
-import { $, $$, h, uid, esc, debounce, tc, dureeTexte, dateCourte, dateLongue, todayIso, nowHm, toast, modal, confirmer, copier, ICON } from './util.js';
+import { $, $$, h, uid, esc, debounce, tc, dureeTexte, dateCourte, dateLongue, todayIso, nowHm, toast, modal, confirmer, copier, fermerTout, ICON } from './util.js';
 import { api, IS_TAURI, wavHeader } from './backend.js';
 import { Recorder, i16ToF32, f32ToI16, cutPoint } from './recorder.js';
 import { moteur, MODELES, webSpeechDisponible, EcouteNavigateur } from './asr.js';
@@ -30,11 +30,10 @@ const S = {
   job: null,
   orateur: null,
   pointIdx: -1,
-  lastActivity: Date.now(),
   audioUrl: null,
 };
 
-// ---------- Démarrage et verrouillage ----------
+// ---------- Démarrage ----------
 
 async function init() {
   $('#btn-nouvelle-rec').innerHTML = ICON.micro + 'Enregistrer';
@@ -42,99 +41,30 @@ async function init() {
   $('#ico-cherche').innerHTML = ICON.recherche;
   $('#btn-reglages').innerHTML = ICON.reglages;
   $('#btn-guide').innerHTML = ICON.livre;
-  $('#btn-verrou').innerHTML = ICON.cadenas;
   $('#btn-suppr-seance').innerHTML = ICON.corbeille;
+  $('#btn-retour').innerHTML = ICON.gauche;
+  $('#btn-retour').onclick = () => { if (S.rec) return toast('Terminez d\'abord l\'enregistrement.'); history.back(); };
   $('#ico-porte-rec').innerHTML = ICON.micro;
   $('#ico-porte-imp').innerHTML = ICON.fichier;
   majIconeTheme();
   bindGlobal();
-  await ecranVerrou();
-}
-
-let tentative = null;
-async function ecranVerrou() {
-  const st = await api.status();
-  const creation = !st.initialized;
-  $('#verrou').hidden = false;
-  $('#app').hidden = true;
-  $('#code').value = '';
-  $('#code2').value = '';
-  $('#code2').hidden = !creation;
-  $('#btn-creer').hidden = !creation;
-  $('#verrou-aide').hidden = !creation;
-  $('#verrou-devise').textContent = creation ? 'Première ouverture : choisissez votre code d\'accès' : 'Tapez votre code d\'accès';
-  msgVerrou('');
-  setTimeout(() => $('#code').focus(), 50);
-  $('#form-verrou').dataset.mode = creation ? 'creation' : 'ouverture';
-}
-
-function msgVerrou(t, erreur = false) {
-  const m = $('#verrou-msg');
-  m.textContent = t;
-  m.classList.toggle('erreur', erreur);
-}
-
-async function essaiOuverture(montrerErreur) {
-  const code = $('#code').value;
-  if (code.length < 4) { if (montrerErreur) msgVerrou('Le code compte au moins quatre caractères.', true); return; }
-  if (tentative) return;
-  tentative = code;
-  msgVerrou('Vérification…');
-  try {
-    await api.unlock(code);
-    tentative = null;
-    await entrer();
-  } catch (e) {
-    tentative = null;
-    if ($('#code').value !== code) return essaiOuverture(montrerErreur);
-    msgVerrou(montrerErreur ? 'Code incorrect.' : '', montrerErreur);
-  }
-}
-const essaiDiffere = debounce(() => essaiOuverture(false), 280);
-const erreurDifferee = debounce(() => { if (!tentative && $('#code').value.length >= 4 && !$('#verrou').hidden) msgVerrou('Code incorrect.', true); }, 1600);
-
-async function creerCoffre() {
-  const a = $('#code').value, b = $('#code2').value;
-  if (a.length < 4) return msgVerrou('Choisissez un code d\'au moins quatre caractères.', true);
-  if (a !== b) return msgVerrou('Les deux codes diffèrent.', true);
-  msgVerrou('Création du coffre chiffré…');
-  try {
-    await api.create(a);
-    await entrer();
-    toast('Coffre créé. Renseignez maintenant votre organisation.', 'ok');
-    setTimeout(() => ouvrirReglages('organisation'), 500);
-  } catch (e) { msgVerrou('Création impossible : ' + e.code, true); }
+  const info = await api.open();
+  S.mobile = !!info.mobile;
+  document.documentElement.classList.toggle('mobile', S.mobile);
+  await entrer();
 }
 
 async function entrer() {
-  $('#verrou').hidden = true;
-  $('#app').hidden = false;
   S.settings = (await api.settingsGet()) || {};
-  appliquerTheme();
+  if (S.mobile && !S.settings.modele) S.settings.modele = MODELES[0].id;
   await chargerListe();
   majBandeau();
-  S.lastActivity = Date.now();
-  if (S.list.length && !S.cur) afficherAccueil();
+  afficherAccueil();
+  if (!S.list.length && !(S.settings.organisation || '').trim() && !S.settings.accueilVu) {
+    api.settingsSet({ accueilVu: true });
+    setTimeout(() => ouvrirReglages('organisation'), 400);
+  }
 }
-
-async function verrouiller() {
-  if (S.rec) return toast('Un enregistrement est en cours : terminez-le avant de verrouiller.', 'erreur');
-  await sauver.flush();
-  S.cur = null;
-  S.job && (S.job.cancel = true);
-  moteur.vider();
-  await api.lock();
-  $('#seance').hidden = true;
-  $('#accueil').hidden = false;
-  $('#modal-root').innerHTML = '';
-  await ecranVerrou();
-}
-
-setInterval(() => {
-  const min = Number(S.settings.verrouMin ?? 15);
-  if (!min || $('#app').hidden || S.rec || S.job) return;
-  if (Date.now() - S.lastActivity > min * 60000) verrouiller();
-}, 20000);
 
 // ---------- Liste des séances ----------
 
@@ -172,7 +102,16 @@ function majBandeau() {
 function afficherAccueil() {
   $('#accueil').hidden = false;
   $('#seance').hidden = true;
+  $('#app').classList.remove('seance-ouverte');
 }
+
+// Téléphone : la séance occupe l'écran ; Retour ramène à la liste.
+window.__retour = () => {
+  if ($('#seance').hidden) return;
+  if (S.rec) { try { history.pushState({ greffier: 'seance' }, ''); } catch {} toast('Enregistrement en cours : terminez-le avant de quitter la séance.'); return; }
+  afficherAccueil();
+  window.scrollTo(0, 0);
+};
 
 // ---------- Séance courante ----------
 
@@ -213,6 +152,9 @@ async function ouvrirSeance(id, vue) {
   S.pointIdx = -1;
   $('#accueil').hidden = true;
   $('#seance').hidden = false;
+  if (!$('#app').classList.contains('seance-ouverte') && matchMedia('(max-width: 760px)').matches) { try { history.pushState({ greffier: 'seance' }, ''); } catch {} }
+  $('#app').classList.add('seance-ouverte');
+  window.scrollTo(0, 0);
   $('#s-titre').value = S.cur.titre || '';
   majMeta();
   rendreListe();
@@ -406,11 +348,11 @@ function rendreCaptation() {
 
   const table = h('div', { class: 'table-ecoute' },
     h('div', { class: 'te-haut' }, etat, moteurInfo), chrono, canvas,
-    h('div', { class: 'te-bas' }, btnRec, h('div', {}, h('div', { style: 'font-weight:500' }, live ? 'Terminer' : (duree0 ? 'Reprendre l\'enregistrement' : 'Enregistrer')), h('div', { style: 'font-size:12px;color:var(--encre-3)' }, live ? 'L\'audio est conservé au fur et à mesure.' : 'Le micro capte la salle ; posez l\'ordinateur au centre.')), btnPause, micro));
+    h('div', { class: 'te-bas' }, btnRec, h('div', {}, h('div', { style: 'font-weight:500' }, live ? 'Terminer' : (duree0 ? 'Reprendre l\'enregistrement' : 'Enregistrer')), h('div', { style: 'font-size:12px;color:var(--encre-3)' }, live ? 'L\'audio est conservé au fur et à mesure.' : 'Le micro capte la salle ; posez l\'appareil au centre de la table.')), btnPause, micro));
 
   const imp = h('div', { class: 'import-zone', id: 'import-zone', role: 'button', tabindex: 0, onclick: () => !S.rec && importerAudio(), onkeydown: (e) => { if (e.key === 'Enter') importerAudio(); } },
     h('span', { class: 'ico', html: ICON.fichier }),
-    h('div', {}, h('b', {}, 'Importer un fichier audio'), h('span', {}, 'MP3, M4A, WAV, OGG, OPUS, FLAC ou note vocale WhatsApp. La transcription se fait sur l\'ordinateur.')));
+    h('div', {}, h('b', {}, 'Importer un fichier audio'), h('span', {}, 'MP3, M4A, WAV, OGG, OPUS, FLAC ou note vocale WhatsApp. La transcription se fait sur l\'appareil.')));
   imp.hidden = live;
 
   const prog = h('div', { class: 'progression', id: 'progression', hidden: true });
@@ -685,6 +627,7 @@ async function demarrerEnregistrement() {
     });
     await rec.start(S.settings.micro || undefined, offset);
     S.rec = rec;
+    garderEcran(true);
     S.recSeance = s.id;
     if (!append || !s.debut) s.debut = s.debut || nowHm();
     s.audio = { ...(s.audio || {}), source: 'enregistrement', duree: offset };
@@ -715,6 +658,15 @@ function basculerPause() {
   rendreCaptation();
 }
 
+// L'écran reste allumé pendant l'enregistrement : sur téléphone, l'écran éteint coupe le micro.
+async function garderEcran(oui) {
+  try {
+    if (oui && navigator.wakeLock && !S.wake) { S.wake = await navigator.wakeLock.request('screen'); S.wake.addEventListener('release', () => (S.wake = null)); }
+    if (!oui && S.wake) { await S.wake.release(); S.wake = null; }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.rec) garderEcran(true); });
+
 async function arreterEnregistrement() {
   if (!S.rec) return;
   const rec = S.rec, id = S.recSeance;
@@ -724,6 +676,7 @@ async function arreterEnregistrement() {
   await S.pcmChain;
   clearInterval(S.timerRetard);
   S.rec = null;
+  garderEcran(false);
   let duree = rec.elapsed;
   try { duree = await api.recEnd(id); } catch (e) { toast('Finalisation audio : ' + e.code, 'erreur'); }
   if (S.cur && S.cur.id === id) {
@@ -925,7 +878,7 @@ function rendreTranscription() {
   if (!s.segments.length) {
     wrap.append(h('div', { class: 'vide-grand' },
       h('h3', {}, 'Aucune transcription'),
-      h('p', {}, s.audio?.duree ? 'L\'audio de la séance est prêt. Lancez la transcription : elle se fait sur cet ordinateur.' : 'Enregistrez la réunion ou importez un fichier audio depuis l\'onglet Captation. Vous pouvez aussi saisir les passages à la main.'),
+      h('p', {}, s.audio?.duree ? 'L\'audio de la séance est prêt. Lancez la transcription : elle se fait sur cet appareil.' : 'Enregistrez la réunion ou importez un fichier audio depuis l\'onglet Captation. Vous pouvez aussi saisir les passages à la main.'),
       s.audio?.duree ? h('button', { class: 'btn btn-plein', disabled: !!S.job, onclick: () => transcrireAudio(0) }, 'Transcrire l\'audio') : h('button', { class: 'btn btn-plein', onclick: () => allerVue('captation') }, 'Aller à la captation')));
     root.append(wrap);
     if (S.job) majProgression();
@@ -1296,7 +1249,7 @@ function ouvrirReglages(onglet = 'organisation') {
   const st = { ...S.settings };
   const nav = h('nav');
   const panneau = h('div', { class: 'panneau' });
-  const ONGLETS = [['organisation', 'Organisation'], ['documents', 'Documents'], ['transcription', 'Transcription'], ['securite', 'Sécurité et sauvegarde'], ['apropos', 'À propos']];
+  const ONGLETS = [['organisation', 'Organisation'], ['documents', 'Documents'], ['transcription', 'Transcription'], ['securite', 'Sauvegarde'], ['apropos', 'À propos']];
   const inp = (k, ph = '') => { const i = h('input', { value: st[k] || '', placeholder: ph }); i.addEventListener('input', () => (st[k] = i.value)); return i; };
   const rendre = (o) => {
     $$('button', nav).forEach((b) => b.classList.toggle('actif', b.dataset.o === o));
@@ -1340,7 +1293,7 @@ function ouvrirReglages(onglet = 'organisation') {
       }
       const acc = h('select', {}, [['auto', 'Automatique (carte graphique si possible)'], ['webgpu', 'Carte graphique'], ['wasm', 'Processeur seul']].map(([v, l]) => h('option', { value: v, selected: (st.acceleration || 'auto') === v }, l)));
       acc.addEventListener('change', () => (st.acceleration = acc.value));
-      panneau.append(h('div', { class: 'champ' }, h('span', {}, 'Modèle de transcription'), box, h('small', {}, 'Le modèle se télécharge une seule fois, au premier usage, puis Greffier transcrit sans Internet. L\'audio ne quitte jamais l\'ordinateur.')),
+      panneau.append(h('div', { class: 'champ' }, h('span', {}, 'Modèle de transcription'), box, h('small', {}, 'Le modèle se télécharge une seule fois, au premier usage, puis Greffier transcrit sans Internet. L\'audio ne quitte jamais l\'appareil.')),
         champ('Calcul', acc, ''));
       if (webSpeechDisponible()) {
         const md = h('select', {}, [['whisper', 'Whisper, hors ligne'], ['navigateur', 'Reconnaissance du navigateur, en ligne']].map(([v, l]) => h('option', { value: v, selected: (st.moteurDirect || 'whisper') === v }, l)));
@@ -1348,17 +1301,13 @@ function ouvrirReglages(onglet = 'organisation') {
         panneau.append(champ('Transcription en direct', md, '', 'La reconnaissance du navigateur envoie le son à un service en ligne.'));
       }
     } else if (o === 'securite') {
-      const vm = h('select', {}, [[0, 'Jamais'], [5, 'Après 5 minutes'], [15, 'Après 15 minutes'], [30, 'Après 30 minutes'], [60, 'Après 1 heure']].map(([v, l]) => h('option', { value: v, selected: Number(st.verrouMin ?? 15) === v }, l)));
-      vm.addEventListener('change', () => (st.verrouMin = Number(vm.value)));
       panneau.append(
-        champ('Verrouillage automatique', vm, '', 'Jamais pendant un enregistrement ou une transcription.'),
-        h('div', { class: 'champ' }, h('span', {}, 'Code d\'accès'), h('div', {}, h('button', { class: 'btn btn-trait btn-petit', onclick: changerCode }, 'Changer le code'))),
         h('div', { class: 'champ' }, h('span', {}, 'Sauvegardes'),
-          h('small', {}, IS_TAURI ? 'Une copie chiffrée de la base se fait chaque jour à l\'ouverture ; les 60 dernières sont gardées. Les fichiers audio restent dans le dossier de Greffier.' : 'Version navigateur : la sauvegarde produit un fichier JSON.'),
+          h('small', {}, IS_TAURI ? 'Une copie de la base se fait chaque jour à l\'ouverture ; les 60 dernières sont gardées. La sauvegarde se restaure sur un autre ordinateur ou un téléphone. Les fichiers audio restent dans le dossier de Greffier.' : 'Version navigateur : la sauvegarde produit un fichier JSON.'),
           h('div', { class: 'sous-actions' },
-            h('button', { class: 'btn btn-trait btn-petit', onclick: sauvegarderBase }, 'Sauvegarder sur une clé USB'),
+            h('button', { class: 'btn btn-trait btn-petit', onclick: sauvegarderBase }, S.mobile ? 'Sauvegarder' : 'Sauvegarder sur une clé USB'),
             h('button', { class: 'btn btn-trait btn-petit', onclick: restaurerBase }, 'Restaurer'),
-            IS_TAURI ? h('button', { class: 'btn btn-nu btn-petit', onclick: () => api.openBackups() }, 'Dossier des sauvegardes') : null)));
+            IS_TAURI && !S.mobile ? h('button', { class: 'btn btn-nu btn-petit', onclick: () => api.openBackups() }, 'Dossier des sauvegardes') : null)));
     } else {
       panneau.append(blocApropos());
     }
@@ -1394,21 +1343,6 @@ function reduireImage(blob) {
   });
 }
 
-function changerCode() {
-  const a = h('input', { type: 'password', placeholder: 'Code actuel', autofocus: true });
-  const b = h('input', { type: 'password', placeholder: 'Nouveau code (4 caractères au moins)' });
-  const c = h('input', { type: 'password', placeholder: 'Confirmer le nouveau code' });
-  modal({
-    title: 'Changer le code d\'accès', body: h('div', { style: 'display:flex;flex-direction:column;gap:10px' }, a, b, c),
-    actions: [{ label: 'Annuler' }, { label: 'Changer', primary: true, onclick: async () => {
-      if (b.value.length < 4) { toast('Le nouveau code compte au moins quatre caractères.', 'erreur'); return false; }
-      if (b.value !== c.value) { toast('Les deux nouveaux codes diffèrent.', 'erreur'); return false; }
-      try { await api.changeCode(a.value, b.value); toast('Code changé. La base est rechiffrée.', 'ok'); }
-      catch (e) { toast(e.code === 'CODE' ? 'Code actuel incorrect.' : 'Changement impossible : ' + e.code, 'erreur'); return false; }
-    } }],
-  });
-}
-
 async function sauvegarderBase() {
   try { await sauver.flush(); const r = await api.backupTo(); if (r) toast('Sauvegarde enregistrée : ' + r, 'ok', 6000); }
   catch (e) { toast('Sauvegarde impossible : ' + e.code, 'erreur'); }
@@ -1416,29 +1350,20 @@ async function sauvegarderBase() {
 
 async function restaurerBase() {
   if (S.rec || S.job) return toast('Terminez d\'abord l\'opération audio en cours.', 'erreur');
-  if (!(await confirmer('Restaurer une sauvegarde', 'La base actuelle est remplacée par la sauvegarde choisie. Une copie de la base actuelle est faite avant le remplacement. Votre code actuel reste valable après la restauration.', { ok: 'Choisir la sauvegarde', danger: true }))) return;
+  if (!(await confirmer('Restaurer une sauvegarde', 'La base actuelle est remplacée par la sauvegarde choisie. Une copie de la base actuelle est faite avant le remplacement.', { ok: 'Choisir la sauvegarde', danger: true }))) return;
   const fin = async (r) => {
     if (!r) return;
     S.cur = null;
     S.settings = await api.settingsGet();
     await chargerListe();
     afficherAccueil();
-    $('#modal-root').innerHTML = '';
+    fermerTout();
     toast('Sauvegarde restaurée.', 'ok');
   };
   try {
     await fin(await api.restoreFrom());
   } catch (e) {
-    if (e.code !== 'CODE_SAUVEGARDE') return toast('Restauration impossible : ' + e.code, 'erreur', 7000);
-    const inp = h('input', { type: 'password', placeholder: 'Code de la sauvegarde', autofocus: true });
-    modal({
-      title: 'Code de la sauvegarde',
-      body: h('div', {}, h('p', { class: 'texte-modal' }, 'Cette sauvegarde a été faite avec un autre code, ou sur un autre ordinateur. Tapez le code en vigueur au moment de la sauvegarde. Après restauration, votre code actuel reste valable.'), inp),
-      actions: [{ label: 'Annuler' }, { label: 'Restaurer', primary: true, onclick: async () => {
-        try { await fin(await api.restoreFrom(inp.value, true)); }
-        catch (e2) { toast(e2.code === 'CODE_SAUVEGARDE' ? 'Code incorrect pour cette sauvegarde.' : 'Restauration impossible : ' + e2.code, 'erreur', 6000); return false; }
-      } }],
-    });
+    toast(e.code === 'SAUVEGARDE' ? 'Ce fichier n\'est pas une sauvegarde Greffier lisible.' : 'Restauration impossible : ' + e.code, 'erreur', 7000);
   }
 }
 
@@ -1463,7 +1388,6 @@ function ouvrirGuide() {
 
 // ---------- Thème ----------
 
-function appliquerTheme() {}
 function majIconeTheme() {
   const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
   $('#btn-theme').innerHTML = dark ? ICON.soleil : ICON.lune;
@@ -1492,15 +1416,6 @@ async function quitter() {
 // ---------- Événements globaux ----------
 
 function bindGlobal() {
-  $('#form-verrou').addEventListener('submit', (e) => {
-    e.preventDefault();
-    if ($('#form-verrou').dataset.mode === 'creation') creerCoffre(); else essaiOuverture(true);
-  });
-  $('#code').addEventListener('input', () => {
-    if ($('#form-verrou').dataset.mode !== 'ouverture') return;
-    msgVerrou('');
-    if ($('#code').value.length >= 4) { essaiDiffere(); erreurDifferee(); }
-  });
   $('#btn-nouvelle-rec').onclick = () => creerSeance('rec');
   $('#btn-nouvelle-imp').onclick = () => creerSeance('imp');
   $('#porte-rec').onclick = () => creerSeance('rec');
@@ -1509,7 +1424,6 @@ function bindGlobal() {
   $('#btn-bandeau-org').onclick = () => ouvrirReglages('organisation');
   $('#btn-guide').onclick = ouvrirGuide;
   $('#btn-theme').onclick = basculerTheme;
-  $('#btn-verrou').onclick = verrouiller;
   $('#filtre').addEventListener('input', rendreListe);
   $('#s-titre').addEventListener('input', (e) => { S.cur.titre = e.target.value; toucher(); });
   $('#btn-suppr-seance').onclick = async () => {
@@ -1523,16 +1437,14 @@ function bindGlobal() {
   };
   $$('#etapes button').forEach((b) => (b.onclick = () => allerVue(b.dataset.vue)));
 
-  ['mousemove', 'keydown', 'mousedown', 'wheel'].forEach((ev) => document.addEventListener(ev, () => (S.lastActivity = Date.now()), { passive: true }));
 
   document.addEventListener('keydown', (e) => {
     const inField = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
     if (e.key === 'F1') { e.preventDefault(); ouvrirGuide(); return; }
     if (!IS_TAURI && (e.ctrlKey || e.metaKey)) {
       const k = e.key.toLowerCase();
-      if (k === 'n' && !$('#app').hidden) { e.preventDefault(); creerSeance('rec'); }
-      else if (k === 'o' && !$('#app').hidden) { e.preventDefault(); creerSeance('imp'); }
-      else if (k === 'l' && !$('#app').hidden) { e.preventDefault(); verrouiller(); }
+      if (k === 'n' ) { e.preventDefault(); creerSeance('rec'); }
+      else if (k === 'o' ) { e.preventDefault(); creerSeance('imp'); }
       else if (k === 'p' && S.cur && docCourant()) { e.preventDefault(); imprimer(); }
     }
     if (inField || e.ctrlKey || e.metaKey || e.altKey || !S.rec || $('#modal-root').children.length) return;
@@ -1549,9 +1461,7 @@ function bindGlobal() {
   window.addEventListener('beforeunload', () => { sauver.flush(); });
 
   window.__greffierMenu = (id) => {
-    const ouvert = !$('#app').hidden;
     if (id === 'quitter') return quitter();
-    if (!ouvert && !['guide', 'apropos', 'theme'].includes(id)) return;
     ({
       nouvelle: () => creerSeance('rec'),
       importer: () => (S.cur && !S.cur.audio && !S.cur.segments.length ? importerAudio() : creerSeance('imp')),
@@ -1559,7 +1469,6 @@ function bindGlobal() {
       restaurer: restaurerBase,
       'dossier-sauvegardes': () => api.openBackups(),
       imprimer,
-      verrouiller,
       parametres: () => ouvrirReglages(),
       theme: basculerTheme,
       guide: ouvrirGuide,
