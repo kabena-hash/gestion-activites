@@ -247,3 +247,21 @@ mod tests {
         assert!((n - 16_000).abs() <= 2, "{n}");
     }
 }
+
+#[cfg(test)]
+mod essais_fichiers {
+    /// Conversion de fichiers réels : GREFFIER_AUDIO="a.m4a b.m4a" cargo test --release -- --ignored
+    #[test]
+    #[ignore]
+    fn convertir_fichiers() {
+        let liste = std::env::var("GREFFIER_AUDIO").unwrap_or_default();
+        for f in liste.split_whitespace() {
+            let src = std::path::Path::new(f);
+            let dst = src.with_extension("converti.wav");
+            let t = std::time::Instant::now();
+            let r = super::convert(src, &dst);
+            let taille = std::fs::metadata(&dst).map(|m| m.len()).unwrap_or(0);
+            println!("{f} -> {:?} en {:.1} s, {} Mo", r, t.elapsed().as_secs_f64(), taille / 1_048_576);
+        }
+    }
+}
