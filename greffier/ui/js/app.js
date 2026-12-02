@@ -7,7 +7,7 @@ import * as R from './report.js';
 import { htmlVersDocx } from './docx.js';
 import { GUIDE } from './guide.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const STATUTS = [['present', 'Présent'], ['excuse', 'Excusé'], ['absent', 'Absent'], ['invite', 'Invité']];
 const MARQUES = [
   { type: 'decision', nom: 'Décision', touche: 'D', court: 'DÉC' },
@@ -335,7 +335,7 @@ function rendreCaptation() {
   const etat = h('div', { class: `te-etat ${st === 'enregistrement' ? 'rec' : st === 'pause' ? 'pause' : ''}`, id: 'te-etat' }, h('span', { class: 'voyant' }), h('span', {}, st === 'enregistrement' ? 'Enregistrement' : st === 'pause' ? 'En pause' : 'Prêt'));
   const modeDirect = moteurDirect();
   const moteurInfo = h('div', { class: 'te-moteur', id: 'te-moteur' },
-    modeDirect === 'navigateur' ? h('span', {}, 'Transcription en direct : ', h('b', {}, 'reconnaissance du navigateur')) : h('span', {}, 'Transcription hors ligne : ', h('b', {}, nomModele()), moteur.device ? ` · ${moteur.device === 'webgpu' ? 'carte graphique' : 'processeur'}` : ''),
+    modeDirect === 'navigateur' ? h('span', {}, 'Transcription en direct : ', h('b', {}, 'reconnaissance du navigateur')) : h('span', {}, 'Transcription hors ligne : ', h('b', {}, nomModele()), moteur.device ? ` · ${calculLibelle()}` : ''),
     h('span', { class: 'retard', id: 'retard' }));
   const duree0 = S.cur.audio?.duree || 0;
   const chrono = h('div', { class: 'chrono', id: 'chrono' }, tc(live ? S.rec.elapsed : duree0), h('small', {}, live ? '' : duree0 ? 'déjà enregistré' : ''));
@@ -403,6 +403,12 @@ function rendreCaptation() {
   majFlux();
   dessinerSismo();
   if (S.job) majProgression();
+}
+
+function calculLibelle() {
+  const d = moteur.device || '';
+  const lib = d === 'webgpu-f16' ? 'carte graphique, demi-précision' : d === 'webgpu' ? 'carte graphique' : 'processeur';
+  return moteur.speed ? `${lib} · ×${moteur.speed.toFixed(1)} temps réel` : lib;
 }
 
 function nomModele() {
@@ -580,7 +586,7 @@ async function preparerMoteur({ silencieux = false } = {}) {
     await moteur.load(model, device);
     if (prog && !S.job) prog.hidden = true;
     const mi = $('#te-moteur b');
-    if (mi) mi.parentElement.innerHTML = `Transcription hors ligne : <b>${esc(nomModele())}</b> · ${moteur.device === 'webgpu' ? 'carte graphique' : 'processeur'}`;
+    if (mi) mi.parentElement.innerHTML = `Transcription hors ligne : <b>${esc(nomModele())}</b> · ${calculLibelle()}`;
     return true;
   } catch (e) {
     console.warn('Moteur :', e);
@@ -780,7 +786,7 @@ async function transcrireAudio(from = 0) {
     majProgression();
     return modal({ title: 'Moteur de transcription indisponible', body: h('p', { class: 'texte-modal' }, 'Le modèle de transcription n\'a pas pu se charger. Au premier usage, il se télécharge une seule fois depuis Internet : vérifiez la connexion, puis relancez. Ensuite, Greffier transcrit sans connexion.'), actions: [{ label: 'Fermer', primary: true }] });
   }
-  const BLOC = 120;
+  const BLOC = 23.5; // blocs de 23,5 à 29,5 s, coupés au silence : un seul passage du moteur, sans chevauchement
   let t = from;
   try {
     while (t < s.audio.duree - 0.3 && !S.job.cancel) {
@@ -788,7 +794,7 @@ async function transcrireAudio(from = 0) {
       if (!i16.length) break;
       let f = i16ToF32(i16);
       let len = f.length;
-      if (t + BLOC + 6 < s.audio.duree) len = cutPoint(f.subarray(0, Math.min(f.length, (BLOC + 6) * 16000)), 8);
+      if (t + BLOC + 6 < s.audio.duree) len = cutPoint(f.subarray(0, Math.min(f.length, (BLOC + 6) * 16000)), 6);
       f = f.slice(0, Math.max(len, 16000));
       const t0 = t;
       const duree = f.length / 16000; // lu avant le transfert du tampon au moteur

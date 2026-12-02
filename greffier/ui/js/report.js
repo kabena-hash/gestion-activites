@@ -184,19 +184,25 @@ export function redactionLocale(type, s, st) {
     if (votes.length && !decisions.length) parts.push('<h2>Votes</h2>', `<ul>${votes.map((x) => `<li>${esc(x.texte)}</li>`).join('')}</ul>`);
     parts.push(`<p class="cloture">L'ordre du jour étant épuisé, la séance est levée à ${s.fin ? esc(heureEnLettres(s.fin)) : AC}.</p>`);
   } else if (type === 'cr') {
-    parts.push('<h2>Informations sur la réunion</h2>');
-    parts.push(`<table class="tableau tableau-infos"><tbody>
+    const pr = participantsPar(s, 'present'), ex = participantsPar(s, 'excuse'), ab = participantsPar(s, 'absent'), inv = participantsPar(s, 'invite');
+    const corps = [];
+    corps.push('<h2>Informations sur la réunion</h2>');
+    corps.push('<h3>Date, lieu et horaires</h3>');
+    corps.push(`<table class="tableau tableau-infos"><tbody>
       <tr><th>Date</th><td>${s.date ? esc(dateLongue(s.date)) : AC}</td></tr>
       <tr><th>Lieu</th><td>${v(s.lieu)}</td></tr>
-      <tr><th>Horaires</th><td>${s.debut ? esc(heureTexte(s.debut)) : AC} à ${s.fin ? esc(heureTexte(s.fin)) : AC}</td></tr>
-      <tr><th>Présidence</th><td>${v(s.president)}</td></tr>
-      <tr><th>Secrétariat</th><td>${v(s.secretaire)}</td></tr></tbody></table>`);
-    parts.push('<h2>Participants</h2>', blocPresences(s, false));
-    parts.push('<h2>Ordre du jour</h2>', blocOdj(odj));
-    parts.push('<h2>Échanges</h2>', deroulement());
-    parts.push('<h2>Décisions prises</h2>', decisions.length ? `<ol>${decisions.map((d) => `<li>${esc(d.texte)}</li>`).join('')}</ol>` : `<p>${AC}</p>`);
-    parts.push('<h2>Actions à mener</h2>', tableActions());
-    if (notes.length) parts.push('<h2>Points à retenir</h2>', `<ul>${notes.map((n) => `<li>${esc(n.texte)}</li>`).join('')}</ul>`);
+      <tr><th>Horaires</th><td>${s.debut ? esc(heureTexte(s.debut)) : AC} à ${s.fin ? esc(heureTexte(s.fin)) : AC}</td></tr></tbody></table>`);
+    corps.push('<h3>Présidence et secrétariat</h3>', `<p>Présidence : ${v(s.president)}. Secrétariat : ${v(s.secretaire)}.</p>`);
+    corps.push('<h2>Participants</h2>');
+    corps.push('<h3>Membres présents</h3>', pr.length ? listeNoms(pr) : `<p>${AC}</p>`);
+    if (ex.length || ab.length) corps.push('<h3>Membres excusés ou absents</h3>', listeNoms([...ex.map((p) => ({ ...p, qualite: [p.qualite, 'excusé'].filter(Boolean).join(', ') })), ...ab.map((p) => ({ ...p, qualite: [p.qualite, 'absent'].filter(Boolean).join(', ') }))]));
+    if (inv.length) corps.push('<h3>Invités</h3>', listeNoms(inv));
+    corps.push('<h2>Ordre du jour</h2>', blocOdj(odj));
+    corps.push('<h2>Déroulement des échanges</h2>', deroulement());
+    corps.push('<h2>Décisions prises</h2>', decisions.length ? `<ol>${decisions.map((d) => `<li>${esc(d.texte)}</li>`).join('')}</ol>` : `<p>${AC}</p>`);
+    corps.push('<h2>Actions à mener</h2>', tableActions());
+    if (notes.length) corps.push('<h2>Points à retenir</h2>', `<ul>${notes.map((n) => `<li>${esc(n.texte)}</li>`).join('')}</ul>`);
+    parts.push(numeroter(corps.join('\n')));
   } else {
     parts.push('<h2>1. Contexte et objet</h2>');
     parts.push(`<p>La réunion ${s.instance ? esc(deLInstance(s.instance)) : ''} s'est tenue ${s.date ? 'le ' + esc(dateLongue(s.date)) : AC}${s.lieu ? ' ' + esc(aLieu(s.lieu)) : ''}, de ${s.debut ? esc(heureTexte(s.debut)) : AC} à ${s.fin ? esc(heureTexte(s.fin)) : AC}, sous la présidence de ${v(s.president)}.</p>`);
@@ -207,6 +213,8 @@ export function redactionLocale(type, s, st) {
     parts.push(decisions.length || notes.length ? `<ul>${[...decisions, ...notes].sort((a, b) => a.t0 - b.t0).map((d) => `<li>${esc(d.texte)}</li>`).join('')}</ul>` : `<p>${AC}</p>`);
     parts.push('<h2>5. Recommandations</h2>', actions.length ? `<ol>${actions.map((a) => `<li>${esc(a.texte)}${a.orateur ? ` (${esc(a.orateur)})` : ''}</li>`).join('')}</ol>` : `<p>${AC}</p>`);
     parts.push('<h2>6. Conclusion</h2>', `<p>${AC}</p>`);
+    const debut = 2;
+    parts.splice(debut, parts.length - debut, numeroter(parts.slice(debut).join('\n')));
   }
   parts.push(blocFin(type, s, st));
   return parts.join('\n');
@@ -214,7 +222,28 @@ export function redactionLocale(type, s, st) {
 
 /** Assemble un document à partir d'un corps rédigé ailleurs (Claude, ChatGPT). */
 export function assembler(type, s, st, corpsHtml) {
-  return [entete(st), blocTitre(type, s), corpsHtml, blocFin(type, s, st)].join('\n');
+  const corps = type === 'pv' ? corpsHtml : numeroter(corpsHtml);
+  return [entete(st), blocTitre(type, s), corps, blocFin(type, s, st)].join('\n');
+}
+
+// Préfixes déjà présents : « 1. », « 2.3 », « IV. », « A) », « Point 2 : ».
+const PREFIXE = /^\s*(?:\d+(?:[.)]\d*)+|[IVXLC]+[.)]|[A-Z][.)])\s+|^\s*point\s+\d+\s*[:.\-]\s*/i;
+
+/** Numérote les titres (1.), sous-titres (1.1) et intertitres (1.1.1) d'un corps de document. */
+export function numeroter(html) {
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const n = [0, 0, 0];
+  for (const el of doc.body.querySelectorAll('h2, h3, h4')) {
+    const lvl = { H2: 0, H3: 1, H4: 2 }[el.tagName];
+    n[lvl]++;
+    for (let k = lvl + 1; k < 3; k++) n[k] = 0;
+    for (let k = 0; k < lvl; k++) if (!n[k]) n[k] = 1;
+    let t = el.textContent.replace(/\s+/g, ' ').trim();
+    for (let i = 0; i < 3 && PREFIXE.test(t); i++) t = t.replace(PREFIXE, '').trim();
+    const num = lvl === 0 ? `${n[0]}.` : n.slice(0, lvl + 1).join('.');
+    el.textContent = `${num} ${t}`;
+  }
+  return doc.body.innerHTML;
 }
 
 // ---------- Demandes pour Claude ou ChatGPT ----------
@@ -284,22 +313,28 @@ Pour chaque point : exposé du rapporteur, synthèse fidèle des débats avec le
 Tableau Markdown : N° | Décision | Responsable de l'exécution.
 ## Clôture
 « L'ordre du jour étant épuisé, la séance est levée à ... heures ... ».`,
-  cr: `Rédige le COMPTE RENDU détaillé et professionnel de cette réunion. Structure attendue :
-## Informations sur la réunion
-Tableau Markdown : Date, Lieu, Horaires, Présidence, Secrétariat.
-## Participants
-## Ordre du jour
-## Synthèse générale
+  cr: `Rédige le COMPTE RENDU détaillé et professionnel de cette réunion, structuré par titres et sous-titres numérotés. Structure attendue :
+## 1. Informations sur la réunion
+### 1.1 Date, lieu et horaires
+Tableau Markdown : Date, Lieu, Horaires.
+### 1.2 Présidence et secrétariat
+## 2. Participants
+### 2.1 Membres présents
+### 2.2 Membres excusés ou absents (si besoin)
+### 2.3 Invités (si besoin)
+## 3. Ordre du jour
+## 4. Synthèse générale
 Un paragraphe de huit à douze lignes qui donne l'essentiel de la réunion.
-## Échanges
-### Point 1 : intitulé (une sous-section par point)
-Pour chaque point : contexte présenté, principaux échanges et positions exprimées par chaque intervenant, conclusions retenues.
-## Décisions prises
+## 5. Déroulement des échanges
+### 5.1, 5.2, ... intitulé de chaque point de l'ordre du jour (une sous-section par point)
+Pour chaque point : #### 5.1.1 Exposé, #### 5.1.2 Échanges (positions exprimées par chaque intervenant), #### 5.1.3 Conclusions retenues.
+## 6. Décisions prises
 Liste numérotée.
-## Actions à mener
+## 7. Actions à mener
 Tableau Markdown : N° | Action | Responsable | Échéance.
-## Points en suspens
-Questions restées sans réponse ou renvoyées à plus tard.`,
+## 8. Points en suspens
+Questions restées sans réponse ou renvoyées à plus tard.
+Numérote chaque titre et chaque sous-titre comme ci-dessus, sans sauter de numéro.`,
   rapport: `Rédige le RAPPORT complet et analytique de cette réunion. Structure attendue :
 ## 1. Introduction
 Contexte, objet de la réunion, participants, méthode de travail.

@@ -126,7 +126,7 @@ function download(name, bytes, mime) {
 }
 
 const webApi = {
-  async open() { return { version: '1.0.0', web: true, mobile: /Android|iPhone/i.test(navigator.userAgent) }; },
+  async open() { return { version: '1.1.0', web: true, mobile: /Android|iPhone/i.test(navigator.userAgent) }; },
   async list() {
     const all = await tx('seances', 'readonly', (s) => req(s.getAll()));
     return all.map((d) => ({ id: d.id, titre: d.titre || '', instance: d.instance || '', date: d.date || '', updated: d.updated, docs: Object.keys(d.documents || {}), duree: d.audio?.duree ?? null }))
