@@ -8,5 +8,5 @@
 | 18/12/2026 | Version iPhone | Claude |
 | 18/12/2026 | Rappels par SMS pour les téléphones sans données mobiles | Claude |
 | 18/12/2026 | Questionnaires audio en baoulé et en dioula | Claude |
-| 18/12/2026 | Prise de rendez-vous en ligne avec les conseillers | Claude |
-| 18/12/2026 | Module dédié à la préparation au mariage (avant la célébration) | Claude |
+| 18/12/2026 | Prise de rendez-vous en ligne avec la coach | Claude |
+| 18/12/2026 | Module pour les couples fiancés, avant le mariage | Claude |
